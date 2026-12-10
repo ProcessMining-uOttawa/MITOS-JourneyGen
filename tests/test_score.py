@@ -60,3 +60,30 @@ def test_a_fixed_gap_starts_a_new_journey_after_a_quiet_spell():
     j = dict(zip(*score.fixed_gap(inst, 30).T.to_numpy()))
     assert j["a"] == j["b"] != j["c"]             # 3 days apart, then 37 days
     assert j["d"] not in (j["a"], j["c"])         # another citizen, another journey
+
+
+def test_a_membership_given_twice_counts_once():
+    # E = {a, b}; the answer names a twice and b never, so the episode is not whole.
+    truth = members({"E": "ab"}, "episode")
+    found = pd.DataFrame({"case_id": ["a", "a"], "journey_id": ["J", "J"]})
+    assert score.score(truth, found, set())["whole"] == 0.0
+
+
+def test_an_instance_left_out_counts_as_a_journey_of_its_own():
+    # E1 = {a, b}, E2 = {c}. Leaving c out and listing it alone are the same answer.
+    truth = members({"E1": "ab", "E2": "c"}, "episode")
+    partial = members({"J": "ab"}, "journey_id")
+    explicit = members({"J": "ab", "K": "c"}, "journey_id")
+    assert pd.Series(score.score(truth, partial, set())).equals(
+        pd.Series(score.score(truth, explicit, set())))
+    assert score.score(truth, partial, set())["whole"] == 1.0
+    # an answer that names no instance of any episode: every journey is still clean
+    nothing = pd.DataFrame({"case_id": ["z"], "journey_id": [1]})
+    s = score.score(truth, nothing, set())
+    assert s["clean"] == 1.0 and s["whole"] == 0.5 and s["recall"] == 0.0
+
+
+def test_added_journeys_cannot_collide_with_the_answers_own():
+    found = pd.DataFrame({"case_id": ["a"], "journey_id": ["alone:b"]})
+    done = score.complete(found, ["a", "b"])
+    assert sorted(done.case_id) == ["a", "b"] and done.journey_id.nunique() == 2

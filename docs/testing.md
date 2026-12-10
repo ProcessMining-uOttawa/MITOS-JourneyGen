@@ -90,8 +90,9 @@ python -m pytest tests --cov --cov-report=term-missing
 
 Coverage rose from **81%** to about **92%** with this round of tests. CI fails
 below 85%. The least covered part is `app.py` (about 82%): Streamlit's test
-harness cannot drive file uploads or the catalogue refresh, which are covered
-only through the functions they call.
+harness cannot drive the catalogue refresh, which is covered only through the
+functions it calls. The upload of a method's answer is driven through the
+harness (`test_app.py`).
 
 Coverage says which lines ran, not whether a wrong result would be noticed. A
 test that runs a function and checks nothing raises coverage without testing

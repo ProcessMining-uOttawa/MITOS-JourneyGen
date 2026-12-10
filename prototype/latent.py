@@ -44,7 +44,8 @@ def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: f
         iters: int = 120, seed: int = 0, also_parent: float = 0.25, verbose: bool = False):
     """Journeys found by the latent life-event model, from one random start.
 
-    ``kinds`` hidden kinds of event (plus a no-event kind) each bring a set
+    ``kinds`` hidden kinds of event (one of them the no-event kind, so at
+    most ``kinds`` - 1 kinds of life event) each bring a set
     of services after a first instance; the model is fitted by mean-field EM.
     Returns the kinds found, the overlapping journeys, a partition, and the
     log-likelihood (to pick the best of several starts)."""
@@ -154,7 +155,8 @@ def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: f
     p0 = w0 / total
 
     order = np.lexsort((r, later))
-    last = np.r_[later[order][1:] != later[order][:-1], True]
+    # with no candidate pair at all, nothing was brought by anything
+    last = np.r_[later[order][1:] != later[order][:-1], True][:len(order)]
     b_child, b_parent = later[order][last], first[order][last]
     linked = p0[b_child] < 0.5
     edges = list(zip(b_parent[linked], b_child[linked]))
@@ -202,7 +204,9 @@ def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: f
                         "window_from_days": round(math.exp(mu[k, s] - 1.645 * sigma[k, s]), 1),
                         "window_to_days": round(math.exp(mu[k, s] + 1.645 * sigma[k, s]), 1),
                         "starts_here": int(starts[s])})
-    kinds_table = pd.DataFrame(out).sort_values(["journeys", "kind", "per_event"],
+    kinds_table = pd.DataFrame(out, columns=[
+        "kind", "journeys", "service_id", "service", "per_event", "median_delay_days",
+        "window_from_days", "window_to_days", "starts_here"]).sort_values(["journeys", "kind", "per_event"],
                                                 ascending=[False, True, False])
     return kinds_table, journeys, partition, score
 
@@ -212,7 +216,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("folder", help="folder holding events.csv")
     ap.add_argument("--kinds", type=int, default=12,
-                    help="number of hidden kinds of life event to learn (default 12)")
+                    help="number of hidden kinds to learn, one of which is 'no life "
+                         "event' (default 12, so at most 11 kinds of life event)")
     ap.add_argument("--restarts", type=int, default=3,
                     help="random starts; the most likely fit is kept (default 3)")
     ap.add_argument("--verbose", action="store_true", help="report every iteration")

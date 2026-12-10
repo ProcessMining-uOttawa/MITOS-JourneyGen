@@ -35,7 +35,7 @@ import glob
 import gzip
 import json
 import os
-import re
+import sys
 
 import numpy as np
 import pandas as pd
@@ -43,22 +43,22 @@ import pandas as pd
 from discover import components, instances
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_ISO = re.compile(r"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?")
+sys.path.insert(0, os.path.dirname(HERE))
+
+from generate import seconds  # noqa: E402  the generator's reading of a validity
 
 
 def validity_days(iso: str | None) -> float | None:
-    """An ISO 8601 duration in days, or None when there is none."""
-    m = _ISO.match(iso or "")
-    if not m or not any(m.groups()):
-        return None
-    y, mo, w, d = (float(x) if x else 0.0 for x in m.groups())
-    return y * 365 + mo * 30 + w * 7 + d
+    """An ISO 8601 duration in days, or None when there is none. Read as the
+    generator reads it, hours and minutes included."""
+    s = seconds(iso)
+    return None if s is None else s / 86400
 
 
 class Register:
     """What MITOS states: which procedures each requires as evidence, and how
     long a result stays valid (``default_validity`` days where MITOS gives
-    no validity)."""
+    no validity, or a validity of zero, as the generator does)."""
     def __init__(self, catalogue: str, default_validity: float = 90.0):
         with gzip.open(catalogue, "rt", encoding="utf-8") as f:
             procs = json.load(f)["procedures"]

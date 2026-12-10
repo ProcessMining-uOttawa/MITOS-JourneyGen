@@ -24,6 +24,7 @@ import contextlib
 import csv
 import datetime as dt
 import gzip
+import io
 import json
 import math
 import os
@@ -179,6 +180,20 @@ def office_hours(t: dt.datetime, rng: random.Random) -> dt.datetime:
         while day.weekday() >= 5:
             day += dt.timedelta(days=1)
     return dt.datetime.combine(day, dt.time(8)) + dt.timedelta(seconds=rng.uniform(0, 5 * 3600))
+
+
+@contextlib.contextmanager
+def open_log(path: str, compress: bool):
+    """A text file to write a log to, gzipped or not. The gzip header carries
+    no file name and no time, so the same log gives the same bytes."""
+    with open(path, "wb") as raw:
+        if not compress:
+            with io.TextIOWrapper(raw, encoding="utf-8", newline="\n") as f:
+                yield f
+            return
+        with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as zipped:
+            with io.TextIOWrapper(zipped, encoding="utf-8", newline="\n") as f:
+                yield f
 
 
 class Generator:
@@ -374,8 +389,7 @@ class Generator:
         name = (lambda el: el or "") if lang == "el" else cat.en
         stamp = lambda t: t.isoformat(timespec="seconds") + "+00:00"  # noqa: E731
         attr = lambda kind, key, value: f'<{kind} key={xml_attr(key)} value={xml_attr(value)}/>'  # noqa: E731,E501
-        opener = gzip.open if compress else open
-        with opener(path, "wt", encoding="utf-8", newline="\n") as f:
+        with open_log(path, compress) as f:
             f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
                     '<log xes.version="1.0" xes.features="" '
                     'xmlns="http://www.xes-standard.org/">\n'

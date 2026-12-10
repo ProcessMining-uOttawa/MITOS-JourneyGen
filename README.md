@@ -141,7 +141,7 @@ them, and the words the tool uses.
   from the true episodes or from a method's journeys. It opens with the ten
   best trade-offs and then every recommendation, by numbered kind, each with
   its evidence, numbered effort and whether MITOS confirms it. Cells show
-  their whole content when pointed at, the full list can be sorted and
+  their whole content when pointed at (or under *Read in full*, by keyboard or touch), the full list can be sorted and
   filtered by kind, and the thresholds can be adjusted. Kinds of
   recommendation, effort and life events each keep one colour throughout,
   always beside their number or name.
@@ -194,8 +194,10 @@ command line.
 With the defaults (2,000 citizens, seed 1) the log has 77,551 events in 10,568
 service instances of 55 services, used by 1,777 citizens (the others used no
 service in the window). 4,725 instances belong to 953 life-event episodes and
-5,843 are background. 24 instances serve more than one purpose: 8 are shared
-by two episodes and 16 are background uses that an episode later reused.
+5,843 are background. 23 instances serve more than one purpose: 7 belong to
+one episode and were reused by another, and 16 are background uses that an
+episode later reused. One of those 16 was reused by two episodes, which is why
+the manifest counts 8 instances shared between episodes.
 
 `--rate-scale 4` multiplies every life-event rate. It is a stress test: the
 episodes of one citizen overlap far more often, and about 1 instance in 135 is
@@ -645,7 +647,8 @@ not that a missing document caused them.
 and the report opens with the ten highest, at most three per kind of journey
 and four of one kind of recommendation. The score multiplies three things:
 benefit (half of it reach, 35% requests saved, 15% waiting; with outcomes in
-the log, 15% goes to failed requests instead, taken evenly from those three),
+the log, 15% goes to failed requests instead and the other three shrink in
+proportion, to 42.5%, 29.75% and 12.75%),
 certainty (full when MITOS confirms the pair, less when it does not or when the
 lift is low) and effort (full at level 1, down to 55% at level 4). The weights are choices;
 they make the ranking reproducible and open to argument, not right.

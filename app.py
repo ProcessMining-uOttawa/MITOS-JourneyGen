@@ -1057,7 +1057,8 @@ def view_score() -> None:
 
     st.subheader("Your method")
     st.markdown("Upload its answer as a CSV with the columns `case_id` and `journey_id`. An "
-                "instance may appear in several journeys.")
+                "instance may appear in several journeys; an instance in none counts as a "
+                "journey of its own.")
     up = st.file_uploader("Journeys found by your method", type="csv")
     if up is not None:
         try:
@@ -1070,7 +1071,15 @@ def view_score() -> None:
             if missing:
                 st.info(f"{missing:,} instances of the log are in no journey of this file. "
                         "They count as journeys of their own.")
-            found[f"uploaded: {up.name}"] = mine[~unknown]
+            label = f"uploaded: {up.name}"
+            mine = sc.complete(mine[~unknown], inst.case_id)
+            if label not in found or not found[label].equals(mine):
+                # a new answer under the same name: nothing computed from the
+                # previous one may survive
+                found[label] = mine
+                for stale in (label, f"{label} + register"):
+                    scores.pop(stale, None)
+                ss.result.pop("journey_logs", None)
         except Exception as exc:  # noqa: BLE001
             st.error(f"Could not read that file: {exc}")
 
@@ -1170,7 +1179,7 @@ def view_score() -> None:
     c1, _ = st.columns([1, 3])
     table_ = table_.sort_values(orders[c1.selectbox("Sort by", list(orders))], ascending=False)
     score_table(table_)
-    st.caption("Colours: the bar and the number run from red (below 40%) through amber to "
+    st.caption("Colours: the bar runs from red (below 40%) through amber to "
                "green (85% and above). A star marks the best value of a column. Methods are "
                "tagged grey for the fixed-gap baselines, blue for those that read only the "
                "log, violet for those that use the register, pink for yours.")
@@ -1231,12 +1240,15 @@ def score_table(scores: pd.DataFrame) -> None:
         for c in names:
             v = row[c]
             if pd.isna(v):
-                cells.append('<td title="no shared instance in this log">&ndash;</td>')
+                why = ("no shared instance in this log" if c == "shared found"
+                       else "no journey touches an episode" if c == "clean"
+                       else "not defined on this log")
+                cells.append(f'<td title="{why}"><span aria-label="{why}">&ndash;</span></td>')
                 continue
             star = ' <span title="best in this column">&#9733;</span>' if v == best[c] and len(
                 scores) > 1 else ""
             cells.append(
-                f'<td title="{v:.1f}%"><span class="jg-score"><b style="color:{grade(v)};'
+                f'<td title="{v:.1f}%"><span class="jg-score"><b style="'
                 f'min-width:3.2em">{v:.1f}%</b><span class="jg-bar"><span style="width:{v:.0f}%;'
                 f'background:{grade(v)}"></span></span>{star}</span></td>')
         cells.append(f'<td title="instances placed in more than one journey">'
@@ -1256,7 +1268,7 @@ def score_table(scores: pd.DataFrame) -> None:
         '.jg-score{display:flex;align-items:center;gap:6px}'
         '.jg-bar{flex:1;height:6px;border-radius:3px;background:rgba(128,128,128,0.2)}'
         '.jg-bar span{display:block;height:100%;border-radius:3px}</style>'
-        f'<table class="jg-table"><thead><tr>{head}</tr></thead>'
+        f'<table class="jg-table" aria-label="Method scores"><thead><tr>{head}</tr></thead>'
         f'<tbody>{"".join(body)}</tbody></table>')
 
 
@@ -1345,7 +1357,7 @@ def view_bundles() -> None:
         st.caption("A pair must also occur in at least a tenth of the journeys of its kind. "
                    "Where the log says which requests failed or were abandoned, each "
                    "recommendation counts them among the requests it concerns, and they "
-                   "weigh in the score: point at the evidence to read the figure.")
+                   "weigh in the score: open *Read in full* under a row to read the figure.")
         st.caption("The numbers order the kinds by how much each typically changes for "
                    "citizens, 1 the most: a judgement, not a measurement. Effort is numbered "
                    "the same way, from 1 low (one organisation) to 4 very high (across "
@@ -1379,18 +1391,19 @@ def view_bundles() -> None:
                    "concerned and what citizens would save against how sure the finding is "
                    "and how much effort it takes. At most three per kind of journey and four "
                    "of one kind of recommendation, so the list is not ten versions of one "
-                   "finding. Point at a cell to read all of it.")
+                   "finding. Point at a cell to read all of it, or open *Read in full* under a row.")
         hover_table(best, {"rank": "rank", "score": "score", **shown_cols},
                     {"rank": 4, "score": 6, "recommendation": 13, "kind": 10, "what": 23,
                      "journeys": 6, "requests_saved": 7, "difficulty": 12, "register": 9,
-                     "evidence": 10})
+                     "evidence": 10}, "Ten best trade-offs")
         with st.expander("How the score is made"):
             st.markdown(
                 "- **Benefit.** Half is reach: the journeys concerned, against the largest "
                 "in the table. 35% is the requests citizens would no longer make, 15% the "
                 "citizen-days between the two services today. When the log says which "
                 "requests failed or were abandoned, 15% goes to those among the requests "
-                "concerned, taken evenly from the other three.\n"
+                "concerned, and the other three shrink in proportion (to 42.5%, 29.75% and "
+                "12.75%).\n"
                 "- **Certainty.** Full when MITOS confirms the dependency, 85% when the "
                 "register does not apply or was not consulted, 65% when the pair is not in "
                 "MITOS. For pairs it is also reduced when the lift is below 2.\n"
@@ -1417,7 +1430,8 @@ def view_bundles() -> None:
         view = opp[opp.recommendation.isin(pick or [])].sort_values(by, ascending=ascending)
         hover_table(view.head(150), {"score": "score", **shown_cols},
                     {"score": 6, "recommendation": 14, "kind": 10, "what": 24, "journeys": 6,
-                     "requests_saved": 7, "difficulty": 13, "register": 9, "evidence": 11})
+                     "requests_saved": 7, "difficulty": 13, "register": 9, "evidence": 11},
+                    "All opportunities")
         st.caption("Colours: each kind of recommendation has its own; effort runs from green "
                    "(1 low) to red (4 very high); a green tick marks a pair MITOS confirms "
                    "and an amber question mark one it does not list. The bar beside a score "
@@ -1543,11 +1557,14 @@ def kind_names(kinds: pd.DataFrame | None) -> dict:
     return out
 
 
-def hover_table(df: pd.DataFrame, columns: dict, widths: dict) -> None:
-    """A table whose cells are cut to one line and show their whole content
-    when pointed at. ``columns`` maps a column to its heading, ``widths`` to
-    its share of the width. Kinds of recommendation, effort, the register and
-    the score are drawn with a colour or a mark beside their text."""
+def hover_table(df: pd.DataFrame, columns: dict, widths: dict, name: str) -> None:
+    """A table whose cells are cut to one line. Under each row, "Read in
+    full" opens the whole of its longer cells: it works with the keyboard and
+    by touch, where pointing at a cell does not. ``columns`` maps a column to
+    its heading, ``widths`` to its share of the width, and ``name`` is what
+    assistive technology calls the table. Kinds of recommendation, effort,
+    the register and the score are drawn with a colour or a mark beside
+    their text."""
     import html
 
     total = sum(widths.values())
@@ -1588,6 +1605,13 @@ def hover_table(df: pd.DataFrame, columns: dict, widths: dict) -> None:
                 value, bool) and c not in ("rank", "score") else str(value)
             cells.append(f'<td title="{html.escape(text, quote=True)}">{draw(c, text)}</td>')
         body.append("<tr>" + "".join(cells) + "</tr>")
+        full = "".join(
+            f"<p><b>{html.escape(columns[c].capitalize())}.</b> "
+            f"{html.escape(str(getattr(row, c)))}</p>"
+            for c in ("what", "evidence") if c in columns)
+        if full:
+            body.append(f'<tr class="jg-more"><td colspan="{len(columns)}"><details>'
+                        f"<summary>Read in full</summary>{full}</details></td></tr>")
     st.html(
         '<style>.jg-table{width:100%;table-layout:fixed;border-collapse:collapse;'
         'font-size:0.85rem}.jg-table th,.jg-table td{padding:5px 8px;text-align:left;'
@@ -1605,8 +1629,14 @@ def hover_table(df: pd.DataFrame, columns: dict, widths: dict) -> None:
         '.jg-rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;'
         'border-radius:50%;background:color-mix(in srgb,var(--jg) 22%,transparent)}'
         '.jg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;'
-        'margin-right:6px}</style>'
-        f'<table class="jg-table" style="--jg:{accent()}"><thead><tr>{head}</tr></thead>'
+        'margin-right:6px}'
+        '.jg-table tr:has(+ tr.jg-more) td{border-bottom:0}'
+        '.jg-table tr.jg-more td{white-space:normal;padding-top:0;font-size:0.8rem}'
+        '.jg-more summary{cursor:pointer;width:fit-content;opacity:0.85}'
+        '.jg-more summary:focus-visible{outline:2px solid var(--jg);outline-offset:2px}'
+        '.jg-more p{margin:4px 0 4px 1.1em;max-width:80ch}</style>'
+        f'<table class="jg-table" style="--jg:{accent()}" '
+        f'aria-label="{html.escape(name, quote=True)}"><thead><tr>{head}</tr></thead>'
         f'<tbody>{"".join(body)}</tbody></table>')
 
 

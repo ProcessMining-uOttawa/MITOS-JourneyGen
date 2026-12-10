@@ -85,8 +85,10 @@ populations: related uses, whose delay is concentrated, and chance uses, whose
 delay is spread out. Fit that blend.
 
 **How.** The related part is a log-normal. The chance part is *measured*: it is
-the delay between the same two services used by *different* citizens, so it
-follows whatever calendar the log has. A pair is kept when the blend explains
+the delay between a use of the first service and a use of the second drawn
+independently from the whole log, whoever made them, so it follows whatever
+calendar the log has. (On a large log the two nearly always come from
+different citizens; on a small one they may not.) A pair is kept when the blend explains
 the delays clearly better than chance alone (a BIC gain) and has enough
 support. Each pair of instances then gets a probability of being linked.
 
@@ -163,7 +165,9 @@ for each of the eight true scenarios, with 90% of journeys in the right kind.
 **Bad at.** Small logs: with 52 episodes of a scenario it finds no kind for it.
 Loosely tied bundles, where the first instance predicts the rest poorly. It is
 the slowest, and the number of kinds must be chosen: 8, 12 and 16 give nearly
-the same journeys but different kinds.
+the same journeys but different kinds. One of the kinds asked for is always
+"no life event", so `--kinds 12` gives at most 11 kinds of life event. The
+command line keeps the best of three random starts; the app runs one.
 
 ## The methods that use the register
 

@@ -3,7 +3,8 @@
 Reads only ``events.csv``. For every ordered pair of services (A, B) it takes
 the delays from an A to a later B of the same citizen and fits a two-part
 mixture: *related* uses, with a log-normal delay, and *chance* uses, whose
-delay is measured from the same two services used by different citizens. A pair is kept when the mixture explains the delays clearly better
+delay is measured from uses of the same two services drawn independently
+from the whole log. A pair is kept when the mixture explains the delays clearly better
 than chance alone. Each pair of instances then gets a probability of being
 linked. A journey is a densely linked group of instances; an instance that
 only bridges two groups belongs to both.
@@ -56,9 +57,10 @@ def lognormal(d, mu, sigma):
 
 class Chance:
     """Delay from an A to a later B when the two have nothing to do with
-    each other, measured rather than assumed: A's of one citizen are paired
-    with B's of *other* citizens. This follows whatever the log's calendar
-    looks like (growth, seasons, a ragged end)."""
+    each other, measured rather than assumed: A's and B's are drawn
+    independently from the whole log, whoever made them (so, on a small log,
+    sometimes from the same citizen). This follows whatever the log's
+    calendar looks like (growth, seasons, a ragged end)."""
 
     BIN = 30.0  # days
 
@@ -209,13 +211,17 @@ def discover(inst: pd.DataFrame, min_pairs: int = 15, min_gain: float = 10.0,
                      "window_from_days": round(math.exp(mu - 1.645 * sigma), 2),
                      "window_to_days": round(math.exp(mu + 1.645 * sigma), 2),
                      "bic_gain": round(gain, 1)})
-    pairs = pd.DataFrame(rows).sort_values("related_pairs", ascending=False)
+    # a log may hold no related pair at all: the tables then keep their columns
+    pairs = pd.DataFrame(rows, columns=[
+        "service_a", "service_b", "name_a", "name_b", "pairs", "related_share",
+        "related_pairs", "median_delay_days", "window_from_days", "window_to_days",
+        "bic_gain"]).sort_values("related_pairs", ascending=False)
 
     key = list(zip(cand.service_id_a, cand.service_id_b))
-    keep = np.array([k in params for k in key])
+    keep = np.array([k in params for k in key], dtype=bool)
     cand = cand[keep].copy()
     kept = [k for k, ok in zip(key, keep) if ok]
-    par = np.array([params[k][:3] for k in kept], dtype=float)
+    par = np.array([params[k][:3] for k in kept], dtype=float).reshape(-1, 3)
     d = cand.delay.to_numpy()
     f0 = np.empty(len(d))
     codes = pd.Series(kept)
