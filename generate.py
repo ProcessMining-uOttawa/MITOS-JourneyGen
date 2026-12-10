@@ -24,6 +24,7 @@ import contextlib
 import csv
 import datetime as dt
 import gzip
+import io
 import json
 import math
 import os
@@ -36,6 +37,15 @@ __version__ = "1.0.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAY = 86400.0
+
+# The one step of a log that MITOS does not publish. A request made without
+# evidence it requires is refused; when the procedure's step tree has no
+# failure branch to take, the refusal is this step, marked as synthetic in
+# both languages so that nobody takes it for a published one.
+REFUSAL = {"n": 0, "title": "Απόρριψη αίτησης λόγω έλλειψης δικαιολογητικού (συνθετικό βήμα)",
+           "role": "Αρμόδιος Υπάλληλος", "how": None, "min": "PT1M", "max": "PT10M",
+           "parent": None, "exit": True}
+REFUSAL_EN = "Application refused: required evidence missing (synthetic step)"
 
 _ISO = re.compile(r"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?"
                   r"(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$")
@@ -107,7 +117,7 @@ class Catalogue:
             with open(translations, encoding="utf-8") as f:
                 extra = json.load(f)
         self.extra_titles = extra.get("titles", {})
-        self.extra_strings = extra.get("strings", {})
+        self.extra_strings = {REFUSAL["title"]: REFUSAL_EN, **extra.get("strings", {})}
         self.untranslated: set = set()
 
     def en(self, text: str | None) -> str:
@@ -181,6 +191,20 @@ def office_hours(t: dt.datetime, rng: random.Random) -> dt.datetime:
     return dt.datetime.combine(day, dt.time(8)) + dt.timedelta(seconds=rng.uniform(0, 5 * 3600))
 
 
+@contextlib.contextmanager
+def open_log(path: str, compress: bool):
+    """A text file to write a log to, gzipped or not. The gzip header carries
+    no file name and no time, so the same log gives the same bytes."""
+    with open(path, "wb") as raw:
+        if not compress:
+            with io.TextIOWrapper(raw, encoding="utf-8", newline="\n") as f:
+                yield f
+            return
+        with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as zipped:
+            with io.TextIOWrapper(zipped, encoding="utf-8", newline="\n") as f:
+                yield f
+
+
 class Generator:
     """Simulates citizens through their life events and background use.
 
@@ -197,18 +221,30 @@ class Generator:
         self.n_events = 0
 
     # -- one service instance ------------------------------------------------
-    def instance(self, citizen: dict, pid: str, t: dt.datetime, **truth) -> dict:
+    def instance(self, citizen: dict, pid: str, t: dt.datetime, lacking: bool = False,
+                 **truth) -> dict:
         """One service instance of procedure ``pid`` started at ``t``: a path
         through its counter or digital step tree, with durations drawn
         between the MITOS bounds. ``truth`` (episode, role, attempt, ...)
-        is stored with it. A completed instance is held by the citizen."""
+        is stored with it. A completed instance is held by the citizen.
+
+        A request made while ``lacking`` evidence it requires is refused and
+        is unsuccessful. It takes the failure branches its step tree has.
+        When it has none, the request goes some of the way, never as far as
+        its last step, and ends on the synthetic ``REFUSAL`` step."""
         rng, proc = self.rng, self.cat.procedures[pid]
         digital = bool(proc["digital_steps"]) and (
             not proc["steps"] or rng.random() < citizen["digital"])
         path, negative = walk(proc["digital_steps"] if digital else proc["steps"],
-                              rng, self.b["negative_branch_weight"])
+                              rng, 1e9 if lacking else self.b["negative_branch_weight"])
         outcome = "unsuccessful" if negative else "completed"
-        if len(path) > 1 and rng.random() < self.b["abandon_probability"]:
+        if lacking:
+            if not negative:
+                # no failure branch to take: stop before the last step, which
+                # may be the one that grants the request, and refuse
+                path = (path[:rng.randint(1, len(path) - 1)] if len(path) > 1 else []) + [REFUSAL]
+            outcome = "unsuccessful"
+        elif len(path) > 1 and rng.random() < self.b["abandon_probability"]:
             path, outcome = path[:rng.randint(1, len(path) - 1)], "abandoned"
         events, clock = [], t
         for s in path:
@@ -250,14 +286,20 @@ class Generator:
 
     # -- obtain a service, with its evidence and retries ----------------------
     def obtain(self, citizen: dict, pid: str, t: dt.datetime, done: dict,
-               overrides: dict, depth: int, **truth):
+               overrides: dict, depth: int, made: list | None = None, **truth):
         """Run ``pid`` until it succeeds or the citizen gives up.
 
         Returns the successful instance, or None. ``done`` maps the services
-        already obtained in this episode to their completion time.
+        already obtained in this episode to their completion time, and every
+        attempt is added to ``made`` when it is given.
+
+        The evidence is requested first, and ``pid`` once every such request
+        has ended. When one of them was never obtained, the citizen applies
+        all the same: that request is refused and is not tried again.
         """
         rng, b = self.rng, self.b
-        gathered = []
+        tries: list = []      # every request for evidence, obtained or not
+        lacking = False
         if depth < b["evidence_depth"]:
             for req in self.cat.procedures[pid]["requires"]:
                 rid = req["id"]
@@ -278,21 +320,22 @@ class Generator:
                         prior["shared"].append(ep)
                     continue
                 ev = self.obtain(citizen, rid, t + dt.timedelta(days=rng.uniform(0, 2)),
-                                 done, overrides, depth + 1,
+                                 done, overrides, depth + 1, tries,
                                  **{**truth, "role": "evidence"})
-                if ev:
-                    gathered.append(ev)
-        if gathered:
-            t = max(t, max(e["end"] for e in gathered)) + dt.timedelta(
+                lacking = lacking or ev is None
+        if tries:
+            t = max(t, max(e["end"] for e in tries)) + dt.timedelta(
                 seconds=rng.uniform(600, 3 * DAY))
         for attempt in range(1, b["max_attempts"] + 1):
-            inst = self.instance(citizen, pid, t, attempt=attempt, **truth)
-            for e in gathered:
+            inst = self.instance(citizen, pid, t, lacking, attempt=attempt, **truth)
+            if made is not None:
+                made.append(inst)
+            for e in tries:
                 e["supports"] = inst
             if inst["outcome"] == "completed":
                 done[pid] = inst["end"]
                 return inst
-            if rng.random() >= b["retry_probability"]:
+            if lacking or rng.random() >= b["retry_probability"]:
                 return None
             t = inst["end"] + dt.timedelta(days=rng.uniform(*b["retry_delay_days"]))
         return None
@@ -374,8 +417,7 @@ class Generator:
         name = (lambda el: el or "") if lang == "el" else cat.en
         stamp = lambda t: t.isoformat(timespec="seconds") + "+00:00"  # noqa: E731
         attr = lambda kind, key, value: f'<{kind} key={xml_attr(key)} value={xml_attr(value)}/>'  # noqa: E731,E501
-        opener = gzip.open if compress else open
-        with opener(path, "wt", encoding="utf-8", newline="\n") as f:
+        with open_log(path, compress) as f:
             f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
                     '<log xes.version="1.0" xes.features="" '
                     'xmlns="http://www.xes-standard.org/">\n'

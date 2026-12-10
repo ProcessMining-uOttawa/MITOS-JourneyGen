@@ -3,7 +3,8 @@
 This page explains what the tests are meant to guarantee, how they are
 organised, and how three complementary checks (security, coverage and
 mutation) are used to judge them. The latest results, test case by test case,
-are in [test_results.md](test_results.md).
+are in [test_results_2026-12.md](test_results_2026-12.md) (those of release
+1.0.0 are in [test_results.md](test_results.md)).
 
 ## What must hold
 
@@ -90,8 +91,9 @@ python -m pytest tests --cov --cov-report=term-missing
 
 Coverage rose from **81%** to about **92%** with this round of tests. CI fails
 below 85%. The least covered part is `app.py` (about 82%): Streamlit's test
-harness cannot drive file uploads or the catalogue refresh, which are covered
-only through the functions they call.
+harness cannot drive the catalogue refresh, which is covered only through the
+functions it calls. The upload of a method's answer is driven through the
+harness (`test_app.py`).
 
 Coverage says which lines ran, not whether a wrong result would be noticed. A
 test that runs a function and checks nothing raises coverage without testing
@@ -102,7 +104,7 @@ anything. That is what the mutation check is for.
 **Method.** `tests/mutation_check.py` plants realistic bugs in the code, one
 at a time: an unescaped character in the XES, an expired certificate reused,
 a retry too many, a failed download accepted as a refresh, precision and
-recall swapped, and so on (22 in all, across the generator, the catalogue,
+recall swapped, and so on (34 in all, across the generator, the catalogue,
 the recommendations and the scoring). For each, it runs the tests (all but
 the slow app tests) and restores the file. A bug is *caught* when some test
 fails, and *survives* when every test still passes. Tools such as mutmut do

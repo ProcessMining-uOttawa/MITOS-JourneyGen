@@ -272,3 +272,145 @@ def test_every_command_line_explains_every_option(script):
             has_text = len(text) > 1 and text[1].strip()
             continued = n + 1 < len(lines) and lines[n + 1].startswith(" " * 6)
             assert has_text or continued or "--version" in line, (script, line)
+
+
+def tiny_log(folder, citizens, services, times):
+    """An events.csv with one event per instance."""
+    times = pd.to_datetime(times)
+    pd.DataFrame({"case_id": [chr(97 + i) for i in range(len(times))],
+                  "citizen_id": citizens, "service_id": services,
+                  "service": [f"service {s}" for s in services], "start_timestamp": times,
+                  "time:timestamp": times + pd.Timedelta(hours=1)}).to_csv(
+                      folder / "events.csv", index=False)
+
+
+@pytest.mark.parametrize("method,stem,tables", [
+    ("discover", "", ["pairs.csv", "links.csv"]), ("hawkes", "_hawkes", ["hawkes_pairs.csv"]),
+    ("latent", "_latent", ["latent_kinds.csv"]), ("register", "_register", [])])
+def test_a_log_with_nothing_to_learn_gives_single_journeys(tmp_path, monkeypatch, method,
+                                                           stem, tables):
+    # three citizens, one request each: no two instances can belong together
+    import importlib
+    tiny_log(tmp_path, ["u", "v", "w"], ["455"] * 3,
+             ["2024-01-01", "2024-01-02", "2024-01-03"])
+    run(monkeypatch, importlib.import_module(method).main, tmp_path)
+    for suffix in ("", "_partition"):
+        found = pd.read_csv(tmp_path / f"journeys{stem}{suffix}.csv", dtype={"case_id": str})
+        assert sorted(found.case_id) == ["a", "b", "c"], (method, suffix)
+        assert found.journey_id.nunique() == 3, (method, suffix)
+    for name in tables:      # the model tables keep their header and have no row
+        assert pd.read_csv(tmp_path / name).empty and open(tmp_path / name).readline().strip()
+
+
+def test_the_register_reads_a_validity_in_hours_as_the_generator_does(tmp_path, monkeypatch):
+    import register
+    assert register.validity_days("PT12H") == 0.5
+    assert register.validity_days("P1M") == 30 and register.validity_days(None) is None
+    for iso in ("P1Y", "P6M", "P2W", "P10D", "PT36H", "P1DT12H", "PT0S", None, ""):
+        s = generate.seconds(iso)
+        assert register.validity_days(iso) == (None if s is None else s / 86400)
+    # A is valid for 12 hours: B started 11 hours after it ended may use it, C
+    # started 13 hours after may not.
+    with gzip.open(tmp_path / "catalogue.gz", "wt", encoding="utf-8") as f:
+        json.dump({"procedures": {"100": {"requires": [], "validity": "PT12H"},
+                                  "200": {"requires": [{"id": "100"}], "validity": None}}}, f)
+    tiny_log(tmp_path, ["x"] * 3, [100, 200, 200],
+             ["2024-01-01 00:00", "2024-01-01 12:00", "2024-01-01 14:00"])
+    run(monkeypatch, register.main, tmp_path, "--catalogue", tmp_path / "catalogue.gz")
+    group = pd.read_csv(tmp_path / "journeys_register_partition.csv",
+                        dtype={"case_id": str}).set_index("case_id").journey_id
+    assert group["a"] == group["b"] != group["c"]
+
+
+def test_the_same_seed_gives_the_same_gzipped_bytes_whenever_it_is_run(tmp_path, monkeypatch):
+    import time
+
+    def log(name, now):
+        monkeypatch.setattr(time, "time", lambda: now)     # the clock gzip would stamp
+        run(monkeypatch, generate.main, "--citizens", 10, "--seed", 1, "--format", "xes",
+            "--gzip", "--out", tmp_path / name)
+        return (tmp_path / name / "events.xes.gz").read_bytes()
+    first, second = log("one", 1_700_000_000), log("two", 1_800_000_000)
+    assert first == second
+    assert gzip.decompress(first).startswith(b"<?xml")
+
+
+@pytest.mark.parametrize("ids,rows,expected", [
+    (["a", "b"], [("a", "J"), ("a", "J")], 0.0),       # a membership given twice
+    (["a"], [("z", "K")], 100.0)])                     # the episode's only instance left out
+def test_the_score_by_scenario_follows_the_same_rules_as_the_overall_score(
+        tmp_path, monkeypatch, capsys, ids, rows, expected):
+    import re
+    pd.DataFrame({"case_id": ids + ["z"], "citizen_id": "x", "start": "2024-01-01",
+                  "end": "2024-01-02", "episode_id": ["E"] * len(ids) + [""], "shared_with": "",
+                  "scenario": ["only_scenario"] * len(ids) + [""]}).to_csv(
+                      tmp_path / "truth_instances.csv", index=False)
+    pd.DataFrame(rows, columns=["case_id", "journey_id"]).to_csv(
+        tmp_path / "journeys_hawkes.csv", index=False)
+    run(monkeypatch, score.main, tmp_path)
+    text = capsys.readouterr().out
+    overall = re.search(r"^hawkes, overlapping\s+(.+)$", text, re.M)[1].split()
+    by_scenario = re.search(r"^only_scenario\s+([\d.]+)", text, re.M)[1]
+    assert float(overall[3]) == expected and float(by_scenario) == expected
+
+
+def test_the_register_command_counts_an_instance_left_out_as_a_journey(tmp_path, monkeypatch):
+    # B requires A. Listing A alone leaves B a journey of its own, as listing
+    # both apart does: the register adds A to B's journey in both answers.
+    import register
+    with gzip.open(tmp_path / "catalogue.gz", "wt", encoding="utf-8") as f:
+        json.dump({"procedures": {"100": {"requires": [], "validity": "P1Y"},
+                                  "200": {"requires": [{"id": "100"}], "validity": None}}}, f)
+    tiny_log(tmp_path, ["x", "x"], [100, 200], ["2024-01-01", "2024-01-02"])
+    for name, cases in (("explicit", ["a", "b"]), ("partial", ["a"])):
+        pd.DataFrame({"case_id": cases, "journey_id": cases}).to_csv(
+            tmp_path / f"journeys_{name}.csv", index=False)
+    run(monkeypatch, register.main, tmp_path, "--catalogue", tmp_path / "catalogue.gz")
+    truth = pd.DataFrame({"case_id": ["a", "b"], "episode": "E"})
+    for name in ("explicit", "partial"):
+        answer = pd.read_csv(tmp_path / f"journeys_{name}+register.csv", dtype={"case_id": str})
+        assert score.score(truth, answer, set())["recall"] == 1.0, name
+
+
+@pytest.fixture(scope="module")
+def quiet_log(tmp_path_factory):
+    """A log in which nothing happened: no background use and no life event."""
+    out = tmp_path_factory.mktemp("quiet")
+    with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    cfg["background"]["rate_per_year"] = 0
+    for s in cfg["scenarios"]:
+        s["rate_per_year"] = dict.fromkeys(cfg["population"]["age_groups"], 0)
+    (out / "scenarios.json").write_text(json.dumps(cfg), encoding="utf-8")
+    mp = pytest.MonkeyPatch()
+    try:
+        run(mp, generate.main, "--scenarios", out / "scenarios.json", "--citizens", 10,
+            "--out", out)
+    finally:
+        mp.undo()
+    assert json.loads((out / "manifest.json").read_text(encoding="utf-8"))["events"] == 0
+    return out
+
+
+@pytest.mark.parametrize("method,stem", [("discover", ""), ("hawkes", "_hawkes"),
+                                        ("latent", "_latent"), ("register", "_register")])
+def test_a_log_without_any_event_gives_no_journey(quiet_log, monkeypatch, method, stem):
+    import importlib
+    run(monkeypatch, importlib.import_module(method).main, quiet_log)
+    for suffix in ("", "_partition"):
+        found = pd.read_csv(quiet_log / f"journeys{stem}{suffix}.csv")
+        assert found.empty and {"case_id", "journey_id"} <= set(found.columns), (method, suffix)
+
+
+@pytest.mark.parametrize("method", ["discover", "hawkes", "latent"])
+def test_a_method_given_no_instance_returns_no_journey(method):
+    import importlib
+    inst = pd.DataFrame({"case_id": pd.Series(dtype=str), "citizen_id": pd.Series(dtype=str),
+                         "service_id": pd.Series(dtype=str), "service": pd.Series(dtype=str),
+                         "start": pd.Series(dtype="datetime64[ns]"),
+                         "end": pd.Series(dtype="datetime64[ns]")})
+    module = importlib.import_module(method)
+    out = module.discover(inst) if method == "discover" else module.fit(inst)
+    journeys, partition = (out[2], out[3]) if method == "discover" else (out[1], out[2])
+    for found in (journeys, partition):
+        assert found.empty and {"case_id", "journey_id"} <= set(found.columns)

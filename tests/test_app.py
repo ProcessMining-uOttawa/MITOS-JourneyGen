@@ -203,3 +203,78 @@ def test_a_scenario_naming_a_withdrawn_procedure_is_reported():
     at.session_state["cfg"]["scenarios"][0]["procedures"][0]["id"] = "000000"
     at.run()
     assert any("000000" in e.value for e in at.error)
+
+
+def upload_answer(at: AppTest, name: str, frame) -> AppTest:
+    box = next(w for w in at.file_uploader if w.label == "Journeys found by your method")
+    box.set_value((name, frame.to_csv(index=False).encode(), "text/csv")).run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_an_uploaded_answer_is_scored_again_when_it_is_replaced():
+    import pandas as pd
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(100).run()
+    button(at, "Generate").click().run()
+    truth = pd.read_csv(zipfile.ZipFile(io.BytesIO(at.session_state["result"]["zip"])).open(
+        "truth_instances.csv"), dtype=str, keep_default_na=False)
+    go(at, "Score a method")
+    perfect = pd.DataFrame(
+        [(r.case_id, ep) for r in truth.itertuples()
+         for ep in [r.episode_id, *r.shared_with.split(";")] if ep],
+        columns=["case_id", "journey_id"])
+    alone = pd.DataFrame({"case_id": truth.case_id, "journey_id": truth.case_id})
+    mine = lambda: next(m.value for m in at.metric if m.label == "Your method")  # noqa: E731
+
+    upload_answer(at, "answer.csv", perfect)
+    assert mine() == "100.0%"
+    assert any("journeys of their own" in i.value for i in at.info)
+    at.session_state["result"]["journey_logs"] = {"stale": None}
+
+    upload_answer(at, "answer.csv", alone)             # same name, another answer
+    assert mine() == "0.0%"
+    assert "journey_logs" not in at.session_state["result"]
+
+    # the true episodes leave the background out: the app counts those
+    # instances as journeys of their own
+    upload_answer(at, "episodes.csv", perfect)
+    stored = at.session_state["found"]["uploaded: episodes.csv"]
+    assert set(stored.case_id) == set(truth.case_id)
+
+    # leaving every instance out is the same answer as listing each one alone
+    upload_answer(at, "partial.csv", alone.head(1))
+    scores = at.session_state["scores"]
+    assert pd.Series(scores["uploaded: partial.csv"]).equals(
+        pd.Series(scores["uploaded: answer.csv"]))
+    assert scores["uploaded: partial.csv"]["clean"] == 1.0
+
+
+def test_inspect_counts_each_shared_instance_once():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(300).run()
+    button(at, "Generate").click().run()
+    result = at.session_state["result"]
+    distinct = int((result["inst"].shared_with != "").sum())
+    # a background instance reused by two episodes is in both counts of the manifest
+    result["manifest"]["instances_shared_between_episodes"] += 3
+    go(at, "Inspect")
+    card = next(m for m in at.metric if m.label == "Shared instances")
+    assert card.value == f"{distinct:,}"
+
+
+def test_an_upload_named_like_a_partition_reaches_the_bundles_view():
+    import pandas as pd
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(100).run()
+    button(at, "Generate").click().run()
+    inst = at.session_state["result"]["inst"]
+    go(at, "Score a method")
+    upload_answer(at, "my_partition.csv",
+                  pd.DataFrame({"case_id": inst.case_id, "journey_id": inst.citizen_id}))
+    button(at, "Register only").click().run()
+    go(at, "Bundles to integrate")
+    options = next(w for w in at.selectbox if w.label == "Journeys to use").options
+    assert "uploaded: my_partition.csv" in options
+    assert "register only, overlapping" in options
+    assert "register only, partition" not in options       # built-in partitions stay out

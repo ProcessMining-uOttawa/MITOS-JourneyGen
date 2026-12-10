@@ -1,0 +1,244 @@
+{
+ "without_golden": true,
+ "date": "2026-12-10",
+ "mutants": [
+  {
+   "n": 1,
+   "file": "generate.py",
+   "bug": "XES attributes no longer escape &",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_security.py::test_xml_attributes_are_escaped_and_cleaned"
+  },
+  {
+   "n": 2,
+   "file": "generate.py",
+   "bug": "control characters reach the XES",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_security.py::test_xml_attributes_are_escaped_and_cleaned"
+  },
+  {
+   "n": 3,
+   "file": "generate.py",
+   "bug": "range check forgets the upper bound",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_security.py::test_values_that_would_run_away_stop_a_run[<lambda>-window]"
+  },
+  {
+   "n": 4,
+   "file": "generate.py",
+   "bug": "a value of the wrong type is not reported",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_security.py::test_values_that_would_run_away_stop_a_run[<lambda>-retry_probability]"
+  },
+  {
+   "n": 5,
+   "file": "generate.py",
+   "bug": "waits for a missing procedure accepted",
+   "verdict": "killed",
+   "caught_by": "ERROR tests/test_command_line.py::test_generate_writes_the_log_the_truth_and_a_manifest"
+  },
+  {
+   "n": 6,
+   "file": "generate.py",
+   "bug": "expired certificates reused",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_certificate_is_reused_only_while_it_is_valid"
+  },
+  {
+   "n": 7,
+   "file": "generate.py",
+   "bug": "reuse chance inverted",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_reuse_follows_its_probability"
+  },
+  {
+   "n": 8,
+   "file": "generate.py",
+   "bug": "one retry too many",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_no_instance_is_attempted_more_often_than_allowed"
+  },
+  {
+   "n": 9,
+   "file": "generate.py",
+   "bug": "durations exceed the MITOS maximum",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_every_step_lasts_between_the_mitos_minimum_and_maximum"
+  },
+  {
+   "n": 10,
+   "file": "generate.py",
+   "bug": "counter open on Saturdays",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_counter_steps_happen_in_office_hours"
+  },
+  {
+   "n": 11,
+   "file": "generate.py",
+   "bug": "failure branches as likely as others",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_failure_branches_follow_their_weight"
+  },
+  {
+   "n": 12,
+   "file": "bundles.py",
+   "bug": "journeys of exactly min_size dropped",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_bundles.py::test_a_journey_becomes_a_case_and_a_service_an_activity"
+  },
+  {
+   "n": 13,
+   "file": "bundles.py",
+   "bug": "candidate pairs not filtered",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_bundles.py::test_rare_pairs_are_not_candidates"
+  },
+  {
+   "n": 14,
+   "file": "bundles.py",
+   "bug": "low-lift pairs recommended",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_bundles.py::test_a_pair_explained_by_a_popular_service_is_not_recommended"
+  },
+  {
+   "n": 15,
+   "file": "build_catalogue.py",
+   "bug": "downloader fetches from anywhere",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_security.py::test_the_downloader_only_fetches_from_the_mitos_api"
+  },
+  {
+   "n": 16,
+   "file": "build_catalogue.py",
+   "bug": "any procedure id names a file",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_security.py::test_a_procedure_id_cannot_name_a_file_outside_the_cache"
+  },
+  {
+   "n": 17,
+   "file": "build_catalogue.py",
+   "bug": "a procedure requires itself",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_build_catalogue_offline_from_a_cache"
+  },
+  {
+   "n": 18,
+   "file": "build_catalogue.py",
+   "bug": "an alternative overrides a mandatory link",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_build_catalogue_offline_from_a_cache"
+  },
+  {
+   "n": 19,
+   "file": "catalogue_changes.py",
+   "bug": "a failed download is accepted as a refresh",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_catalogue_changes_refuses_a_download_that_lost_procedures"
+  },
+  {
+   "n": 20,
+   "file": "catalogue_changes.py",
+   "bug": "a change of validity goes unreported",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_each_kind_of_change_in_a_procedure_is_named[change8-validity: P1Y to none]"
+  },
+  {
+   "n": 21,
+   "file": "prototype/score.py",
+   "bug": "F1 computed wrongly",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_score.py::test_pair_scores_on_a_case_worked_out_by_hand"
+  },
+  {
+   "n": 22,
+   "file": "prototype/score.py",
+   "bug": "precision and recall swapped",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_score.py::test_pair_scores_on_a_case_worked_out_by_hand"
+  },
+  {
+   "n": 23,
+   "file": "generate.py",
+   "bug": "a procedure completes without the evidence it requires",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_procedure_fails_when_its_required_evidence_was_never_obtained"
+  },
+  {
+   "n": 24,
+   "file": "generate.py",
+   "bug": "a procedure refused for lack of evidence is tried again",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_procedure_refused_for_lack_of_evidence_is_not_tried_again"
+  },
+  {
+   "n": 25,
+   "file": "generate.py",
+   "bug": "evidence requests do not say what they were for",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_procedure_starts_after_every_attempt_at_its_evidence"
+  },
+  {
+   "n": 26,
+   "file": "generate.py",
+   "bug": "the gzipped log carries the time",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_same_seed_gives_the_same_gzipped_bytes_whenever_it_is_run"
+  },
+  {
+   "n": 27,
+   "file": "prototype/score.py",
+   "bug": "a membership given twice counts twice",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_score_by_scenario_follows_the_same_rules_as_the_overall_score[ids0-rows0-0.0]"
+  },
+  {
+   "n": 28,
+   "file": "prototype/score.py",
+   "bug": "an instance left out is not a journey of its own",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_score_by_scenario_follows_the_same_rules_as_the_overall_score[ids1-rows1-100.0]"
+  },
+  {
+   "n": 29,
+   "file": "prototype/register.py",
+   "bug": "the register drops the hours of a validity",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_register_reads_a_validity_in_hours_as_the_generator_does"
+  },
+  {
+   "n": 30,
+   "file": "prototype/hawkes.py",
+   "bug": "Hawkes fails on a log with nothing to learn",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_a_log_with_nothing_to_learn_gives_single_journeys[hawkes-_hawkes-tables1]"
+  },
+  {
+   "n": 31,
+   "file": "prototype/score.py",
+   "bug": "shared instances with numeric ids are never found",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_score.py::test_case_ids_may_be_numbers"
+  },
+  {
+   "n": 32,
+   "file": "prototype/register.py",
+   "bug": "the register command ignores instances an answer leaves out",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_register_command_counts_an_instance_left_out_as_a_journey"
+  },
+  {
+   "n": 33,
+   "file": "prototype/hawkes.py",
+   "bug": "Hawkes fails on a log without any event",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_a_log_without_any_event_gives_no_journey[hawkes-_hawkes]"
+  },
+  {
+   "n": 34,
+   "file": "generate.py",
+   "bug": "a refused request shows its steps and no refusal",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_refused_request_never_shows_the_step_that_grants_it"
+  }
+ ]
+}
