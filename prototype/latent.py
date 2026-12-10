@@ -38,6 +38,8 @@ from discover import candidate_pairs, components, instances
 
 BIN = 30.0
 SQRT2PI = math.sqrt(2 * math.pi)
+KIND_COLUMNS = ["kind", "journeys", "service_id", "service", "per_event", "median_delay_days",
+                "window_from_days", "window_to_days", "starts_here"]
 
 
 def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: float = 4.0,
@@ -49,6 +51,10 @@ def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: f
     of services after a first instance; the model is fitted by mean-field EM.
     Returns the kinds found, the overlapping journeys, a partition, and the
     log-likelihood (to pick the best of several starts)."""
+    if inst.empty:   # nothing happened in this log
+        none = pd.DataFrame({"case_id": pd.Series(dtype=str), "journey_id": pd.Series(dtype=int),
+                             "kind": pd.Series(dtype=int)})
+        return pd.DataFrame(columns=KIND_COLUMNS), none, none.copy(), 0.0
     rng = np.random.default_rng(seed)
     inst = inst.reset_index(drop=True)
     day = ((inst.start - inst.start.min()).dt.total_seconds() / 86400).to_numpy()
@@ -204,9 +210,7 @@ def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: f
                         "window_from_days": round(math.exp(mu[k, s] - 1.645 * sigma[k, s]), 1),
                         "window_to_days": round(math.exp(mu[k, s] + 1.645 * sigma[k, s]), 1),
                         "starts_here": int(starts[s])})
-    kinds_table = pd.DataFrame(out, columns=[
-        "kind", "journeys", "service_id", "service", "per_event", "median_delay_days",
-        "window_from_days", "window_to_days", "starts_here"]).sort_values(["journeys", "kind", "per_event"],
+    kinds_table = pd.DataFrame(out, columns=KIND_COLUMNS).sort_values(["journeys", "kind", "per_event"],
                                                 ascending=[False, True, False])
     return kinds_table, journeys, partition, score
 

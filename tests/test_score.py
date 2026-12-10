@@ -87,3 +87,13 @@ def test_added_journeys_cannot_collide_with_the_answers_own():
     found = pd.DataFrame({"case_id": ["a"], "journey_id": ["alone:b"]})
     done = score.complete(found, ["a", "b"])
     assert sorted(done.case_id) == ["a", "b"] and done.journey_id.nunique() == 2
+
+
+def test_case_ids_may_be_numbers():
+    # 10 and 20 make one episode; 20 also serves a second one with 30.
+    truth = pd.DataFrame({"case_id": [10, 20, 20, 30], "episode": ["E", "E", "F", "F"]})
+    found = pd.DataFrame({"case_id": [10, 20, 20, 30], "journey_id": [1, 1, 2, 2]})
+    s = score.score(truth, found, {20})
+    assert s["F1"] == 1.0 and s["whole"] == 1.0 and s["shared found"] == 1.0
+    once = pd.DataFrame({"case_id": [10, 20, 30], "journey_id": [1, 1, 2]})
+    assert score.score(truth, once, {20})["shared found"] == 0.0

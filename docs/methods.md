@@ -55,7 +55,9 @@ How to read the columns:
   put together. Low means it splits episodes.
 - **F1**: one number combining the two.
 - **Episodes whole**: true episodes that fit entirely inside one journey.
-- **Journeys clean**: journeys that hold nothing from outside one episode.
+- **Journeys clean**: journeys that hold nothing from outside one episode,
+  among the journeys that hold at least one instance of an episode. A journey
+  made only of background instances is not counted, in either direction.
 - **Shared found**: of the truly shared instances, those placed in two or more
   journeys. This dataset has only 23 of them, so that column moves a lot by
   chance; on a log with 843 of them, Hawkes + register found 73%.
@@ -211,7 +213,10 @@ to the journey. The A stays in its own journey as well.
 citizen reuses a certificate, the second episode contains no request for it:
 there is no event to learn from, only an absence. The register turns that
 absence into a link. It lifts shared instances found from about 0% to between
-70% and 90%.
+43% and 61% on the default dataset, which has only 23 of them, and to 73% for
+Hawkes on a log with 843. It also flags many instances that are not shared:
+"shared found" counts the shared instances it finds, not how many of those it
+flags are right.
 
 **Cost.** A little precision: it sometimes attaches a certificate the citizen
 held but did not in fact reuse. Overall scores move by about one point.

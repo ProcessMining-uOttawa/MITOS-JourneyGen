@@ -81,13 +81,21 @@ MUTANTS = [
     ("generate.py", 'mode="wb", mtime=0)', 'mode="wb")', "the gzipped log carries the time"),
     ("prototype/score.py", '"journey_id": found.journey_id.astype(str)}).drop_duplicates()',
      '"journey_id": found.journey_id.astype(str)})', "a membership given twice counts twice"),
-    ("prototype/score.py", "found = complete(found, truth.case_id)",
-     "found = complete(found, [])", "an instance left out is not a journey of its own"),
+    ("prototype/score.py", "return truth, complete(found, truth.case_id)",
+     "return truth, complete(found, [])", "an instance left out is not a journey of its own"),
     ("prototype/register.py", "return None if s is None else s / 86400",
      "return None if s is None else float(int(s / 86400))",
      "the register drops the hours of a validity"),
     ("prototype/hawkes.py", "child[order][:-1], True][:len(order)]",
      "child[order][:-1], True]", "Hawkes fails on a log with nothing to learn"),
+    ("prototype/score.py", "shared = {str(case) for case in shared}", "shared = set(shared)",
+     "shared instances with numeric ids are never found"),
+    ("prototype/register.py",
+     'answer = complete(pd.read_csv(path, dtype={"case_id": str}), log.case)',
+     'answer = pd.read_csv(path, dtype={"case_id": str})',
+     "the register command ignores instances an answer leaves out"),
+    ("prototype/hawkes.py", "if inst.empty:   # nothing happened in this log",
+     "if False:   # nothing happened in this log", "Hawkes fails on a log without any event"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

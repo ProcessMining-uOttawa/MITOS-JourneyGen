@@ -41,6 +41,7 @@ import numpy as np
 import pandas as pd
 
 from discover import components, instances
+from score import complete
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -183,7 +184,9 @@ def main() -> None:
         name = os.path.basename(path)[:-4]
         if "partition" in name or "register" in name:
             continue
-        merged, n = add_register(pd.read_csv(path, dtype={"case_id": str}), log, reg)
+        # an instance the answer leaves out is a journey of its own, as when scoring
+        answer = complete(pd.read_csv(path, dtype={"case_id": str}), log.case)
+        merged, n = add_register(answer, log, reg)
         merged.to_csv(os.path.join(args.folder, name + "+register.csv"), index=False)
         print(f"{name}: {n} instances added to journeys that lacked them")
 

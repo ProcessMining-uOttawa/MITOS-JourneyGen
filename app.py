@@ -939,7 +939,9 @@ def view_inspect() -> None:
     cols[1].metric("Service instances", f"{m['instances']:,}", border=True)
     cols[2].metric("Citizens", f"{m['citizens']:,}", border=True)
     cols[3].metric("Episodes", f"{m['episodes']:,}", border=True)
-    shared = m["instances_shared_between_episodes"] + m["background_instances_reused_by_an_episode"]
+    # Counted once each, as the scores do: a background instance reused by two
+    # episodes is in both of the manifest's counts.
+    shared = int((inst.shared_with.fillna("") != "").sum())
     cols[4].metric("Shared instances", f"{shared:,}", border=True,
                    help="Instances that belong to more than one episode, or background uses "
                         "that an episode reused.")
@@ -1037,7 +1039,9 @@ def view_score() -> None:
             "together. Low recall: it splits episodes.\n"
             "- **F1.** One number combining the two.\n"
             "- **Episodes whole.** True episodes that fit entirely inside one journey.\n"
-            "- **Journeys clean.** Journeys that hold nothing from outside one episode.\n"
+            "- **Journeys clean.** Journeys that hold nothing from outside one episode, among "
+            "those that hold at least one instance of an episode. A journey made only of "
+            "background instances is not counted.\n"
             "- **Shared found.** Some instances truly belong to two episodes, because a "
             "certificate was reused. This is the share of them the method placed in two "
             "journeys. A method that puts every instance in one journey scores 0.\n\n"
@@ -1297,7 +1301,10 @@ def view_bundles() -> None:
     inst = ss.result["inst"]
     found = ss.get("found", {})
     truth_label = "The true episodes (what a perfect method would find)"
-    sources = [truth_label] + [k for k in found if "partition" not in k]
+    # the partition variants of the built-in methods add nothing here; an
+    # upload is offered whatever its file is called
+    sources = [truth_label] + [k for k in found
+                               if k.startswith("uploaded: ") or not k.endswith(", partition")]
     c1, c2 = st.columns([3, 1])
     if ss.get("bundle_source") not in sources or ss.get("keep:bundle_source") not in sources:
         forget("bundle_source")

@@ -189,14 +189,14 @@
    "file": "prototype/score.py",
    "bug": "a membership given twice counts twice",
    "verdict": "killed",
-   "caught_by": "FAILED tests/test_score.py::test_a_membership_given_twice_counts_once"
+   "caught_by": "FAILED tests/test_command_line.py::test_the_score_by_scenario_follows_the_same_rules_as_the_overall_score[ids0-rows0-0.0]"
   },
   {
    "n": 28,
    "file": "prototype/score.py",
    "bug": "an instance left out is not a journey of its own",
    "verdict": "killed",
-   "caught_by": "FAILED tests/test_score.py::test_an_instance_left_out_counts_as_a_journey_of_its_own"
+   "caught_by": "FAILED tests/test_command_line.py::test_the_score_by_scenario_follows_the_same_rules_as_the_overall_score[ids1-rows1-100.0]"
   },
   {
    "n": 29,
@@ -211,6 +211,27 @@
    "bug": "Hawkes fails on a log with nothing to learn",
    "verdict": "killed",
    "caught_by": "FAILED tests/test_command_line.py::test_a_log_with_nothing_to_learn_gives_single_journeys[hawkes-_hawkes-tables1]"
+  },
+  {
+   "n": 31,
+   "file": "prototype/score.py",
+   "bug": "shared instances with numeric ids are never found",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_score.py::test_case_ids_may_be_numbers"
+  },
+  {
+   "n": 32,
+   "file": "prototype/register.py",
+   "bug": "the register command ignores instances an answer leaves out",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_register_command_counts_an_instance_left_out_as_a_journey"
+  },
+  {
+   "n": 33,
+   "file": "prototype/hawkes.py",
+   "bug": "Hawkes fails on a log without any event",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_a_log_without_any_event_gives_no_journey[hawkes-_hawkes]"
   }
  ]
 }

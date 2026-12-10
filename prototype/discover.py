@@ -25,6 +25,10 @@ import numpy as np
 import pandas as pd
 
 SQRT2PI = math.sqrt(2 * math.pi)
+PAIR_COLUMNS = ["service_a", "service_b", "name_a", "name_b", "pairs", "related_share",
+                "related_pairs", "median_delay_days", "window_from_days", "window_to_days",
+                "bic_gain"]
+LINK_COLUMNS = ["case_id_a", "case_id_b", "citizen_id", "delay", "p_link"]
 
 
 def instances(events_csv: str) -> pd.DataFrame:
@@ -32,7 +36,9 @@ def instances(events_csv: str) -> pd.DataFrame:
     start of its first step and the end of its last."""
     ev = pd.read_csv(events_csv, usecols=["case_id", "citizen_id", "service_id", "service",
                                            "start_timestamp", "time:timestamp"],
-                     parse_dates=["start_timestamp", "time:timestamp"])
+                     dtype={"case_id": str})
+    for column in ("start_timestamp", "time:timestamp"):   # dates even when there is no row
+        ev[column] = pd.to_datetime(ev[column])
     g = ev.groupby("case_id", sort=False)
     return pd.DataFrame({
         "citizen_id": g.citizen_id.first(), "service_id": g.service_id.first(),
@@ -188,6 +194,11 @@ def discover(inst: pd.DataFrame, min_pairs: int = 15, min_gain: float = 10.0,
     are related, and instances are linked when they are more likely related
     than not (``link_at``). Returns the related pairs, the links, the
     overlapping journeys, a partition, and the window in days."""
+    if inst.empty:   # nothing happened in this log
+        none = pd.DataFrame({"case_id": pd.Series(dtype=str),
+                             "journey_id": pd.Series(dtype=int)})
+        return (pd.DataFrame(columns=PAIR_COLUMNS), pd.DataFrame(columns=LINK_COLUMNS),
+                none, none.copy(), 0.0)
     window = (inst.start.max() - inst.start.min()).total_seconds() / 86400
     cand = candidate_pairs(inst)
     rng = np.random.default_rng(0)
@@ -212,10 +223,8 @@ def discover(inst: pd.DataFrame, min_pairs: int = 15, min_gain: float = 10.0,
                      "window_to_days": round(math.exp(mu + 1.645 * sigma), 2),
                      "bic_gain": round(gain, 1)})
     # a log may hold no related pair at all: the tables then keep their columns
-    pairs = pd.DataFrame(rows, columns=[
-        "service_a", "service_b", "name_a", "name_b", "pairs", "related_share",
-        "related_pairs", "median_delay_days", "window_from_days", "window_to_days",
-        "bic_gain"]).sort_values("related_pairs", ascending=False)
+    pairs = pd.DataFrame(rows, columns=PAIR_COLUMNS).sort_values("related_pairs",
+                                                                 ascending=False)
 
     key = list(zip(cand.service_id_a, cand.service_id_b))
     keep = np.array([k in params for k in key], dtype=bool)
@@ -229,8 +238,7 @@ def discover(inst: pd.DataFrame, min_pairs: int = 15, min_gain: float = 10.0,
         f0[idx] = params[k][3](d[idx])
     f1 = par[:, 0] * lognormal(d, par[:, 1], par[:, 2])
     cand["p_link"] = f1 / (f1 + (1 - par[:, 0]) * f0)
-    links = cand[cand.p_link >= link_at][["case_id_a", "case_id_b", "citizen_id",
-                                          "delay", "p_link"]]
+    links = cand[cand.p_link >= link_at][LINK_COLUMNS]
 
     index = {c: i for i, c in enumerate(inst.case_id)}
     edges = list(zip(links.case_id_a.map(index), links.case_id_b.map(index)))

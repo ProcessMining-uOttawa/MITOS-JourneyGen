@@ -75,6 +75,15 @@ def complete(found: pd.DataFrame, cases) -> pd.DataFrame:
     return pd.concat([found, alone], ignore_index=True)
 
 
+def canonical(truth: pd.DataFrame, found: pd.DataFrame):
+    """The memberships every score is computed from: ``truth`` and ``found``
+    as distinct rows with case ids as text, and ``found`` completed with the
+    instances of an episode that it leaves out."""
+    truth = pd.DataFrame({"case_id": truth.case_id.astype(str),
+                          "episode": truth.episode}).drop_duplicates()
+    return truth, complete(found, truth.case_id)
+
+
 def score(truth: pd.DataFrame, found: pd.DataFrame, shared: set) -> dict:
     """How well ``found`` journeys match the ``truth`` episodes.
 
@@ -84,9 +93,10 @@ def score(truth: pd.DataFrame, found: pd.DataFrame, shared: set) -> dict:
     in two or more journeys; and how many instances are in two or more.
 
     An instance of an episode that ``found`` leaves out counts as a journey
-    of its own, and a membership given twice counts once."""
-    truth = truth[["case_id", "episode"]].drop_duplicates()
-    found = complete(found, truth.case_id)
+    of its own, and a membership given twice counts once. Case ids are
+    compared as text, so they may be numbers in one table and text in another."""
+    truth, found = canonical(truth, found)
+    shared = {str(case) for case in shared}
     t_pairs, f_pairs = together(truth, "episode"), together(found, "journey_id")
     hit = len(t_pairs.merge(f_pairs))
     prec, rec = hit / max(len(f_pairs), 1), hit / max(len(t_pairs), 1)
@@ -160,9 +170,9 @@ def main() -> None:
     whole = {}
     for label, name in files.items():
         if "overlapping" in label and ("+" not in label or "hawkes" in label):
-            found = pd.read_csv(os.path.join(folder, name),
-                                dtype={"case_id": str})[["case_id", "journey_id"]]
-            ok = contained(truth[["case_id", "episode"]], "episode", found, "journey_id")
+            members, found = canonical(truth, pd.read_csv(
+                os.path.join(folder, name), dtype={"case_id": str}))
+            ok = contained(members, "episode", found, "journey_id")
             whole[label.split(",")[0]] = (ok.groupby(scen.reindex(ok.index).to_numpy())
                                           .mean() * 100).round(0)
     if whole:
