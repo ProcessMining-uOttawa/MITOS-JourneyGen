@@ -26,21 +26,21 @@ citizen reused a certificate they already held.
 
 ## Scores on the default dataset
 
-2,000 citizens, seed 1, catalogue of 2026-11-16: 10,568 service instances, 953
+2,000 citizens, seed 1, catalogue of 2026-11-16: 10,515 service instances, 920
 episodes. Overlapping variants where a method has one.
 
 | Method | Precision | Recall | F1 | Episodes whole | Journeys clean | Shared found | Time |
 |---|---|---|---|---|---|---|---|
-| Fixed gap, 7 days | 83% | 40% | 54% | 51% | 87% | 0% | under 1 s |
-| Fixed gap, 30 days | 74% | 68% | 71% | 73% | 69% | 0% | under 1 s |
-| Fixed gap, 90 days | 56% | 93% | 70% | 91% | 47% | 0% | under 1 s |
-| Pair mixture | 82% | 95% | 88% | 84% | 79% | 0% | 11 s |
-| Hawkes process | 94% | 86% | 90% | 82% | 92% | 0% | 4 s |
-| Latent life events | 92% | 87% | 89% | 80% | 87% | 0% | 10 s |
-| Register only | 95% | 28% | 43% | 38% | 96% | 44% | 1 s |
-| Pair mixture + register | 81% | 98% | 89% | 91% | 76% | 78% | 12 s |
-| Hawkes process + register | 92% | 90% | 91% | 88% | 88% | 91% | 5 s |
-| Latent life events + register | 90% | 90% | 90% | 85% | 83% | 83% | 11 s |
+| Fixed gap, 7 days | 83% | 39% | 53% | 48% | 88% | 0% | under 1 s |
+| Fixed gap, 30 days | 73% | 75% | 74% | 74% | 68% | 0% | under 1 s |
+| Fixed gap, 90 days | 55% | 95% | 70% | 91% | 47% | 0% | under 1 s |
+| Pair mixture | 77% | 93% | 84% | 86% | 80% | 0% | 11 s |
+| Hawkes process | 91% | 86% | 89% | 83% | 92% | 0% | 4 s |
+| Latent life events | 88% | 86% | 87% | 81% | 84% | 0% | 10 s |
+| Register only | 94% | 29% | 44% | 37% | 97% | 65% | 1 s |
+| Pair mixture + register | 76% | 97% | 85% | 91% | 77% | 43% | 12 s |
+| Hawkes process + register | 90% | 90% | 90% | 88% | 87% | 52% | 5 s |
+| Latent life events + register | 87% | 89% | 88% | 85% | 81% | 61% | 11 s |
 
 How to read the columns:
 
@@ -54,7 +54,7 @@ How to read the columns:
 - **Journeys clean**: journeys that hold nothing from outside one episode.
 - **Shared found**: of the truly shared instances, those placed in two or more
   journeys. This dataset has only 23 of them, so that column moves a lot by
-  chance; on a log with 918 of them, Hawkes + register found 73%.
+  chance; on a log with 843 of them, Hawkes + register found 73%.
 
 Two cautions. The numbers are for one generated log, and the generator's
 delays are smoother than real ones. And the generator builds its bundles from
@@ -160,9 +160,11 @@ how many per event, and when. This is the only output that states the bundles
 themselves, which is the original question.
 
 **Good at.** Naming bundles. On a 10,000-citizen log its 12 kinds included one
-for each of the eight true scenarios, with 90% of journeys in the right kind.
+for each of the eight true scenarios, with more than 90% of journeys in the
+right kind.
 
-**Bad at.** Small logs: with 52 episodes of a scenario it finds no kind for it.
+**Bad at.** Small logs: with 45 episodes of a scenario it finds only a small
+kind for it and puts most of them elsewhere.
 Loosely tied bundles, where the first instance predicts the rest poorly. It is
 the slowest, and the number of kinds must be chosen: 8, 12 and 16 give nearly
 the same journeys but different kinds. One of the kinds asked for is always

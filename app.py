@@ -370,7 +370,7 @@ def view_start() -> None:
                "change anything to begin.")
     steps = [
         ("1. Generate a log", "Press one button. With the settings as they are it takes a few "
-         "seconds and gives about 77,000 events.", "Generate", "Go to Generate"),
+         "seconds and gives about 76,000 events.", "Generate", "Go to Generate"),
         ("2. Look at it", "See how many episodes each life event produced, how long they last, "
          "and one citizen's services on a time line.", "Inspect", "Go to Inspect"),
         ("3. Score a method", "Upload the journeys your own method found, or run one of the "

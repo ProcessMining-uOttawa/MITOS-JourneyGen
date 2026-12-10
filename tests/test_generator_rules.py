@@ -94,3 +94,83 @@ def test_a_certificate_is_reused_only_while_it_is_valid():
     assert gen.held(citizen, pid, end + dt.timedelta(days=valid_days - 1)) is held
     assert gen.held(citizen, pid, end + dt.timedelta(days=valid_days + 1)) is None
     assert gen.held(citizen, pid, end - dt.timedelta(days=1)) is None   # not yet issued
+
+
+def evidence_never_obtained(tmp_path, **behaviour):
+    """A run where every B requires an A and no A is ever obtained: A has two
+    steps and every instance with more than one step is abandoned; B has one."""
+    import gzip
+    with gzip.open(os.path.join(ROOT, "catalogue.json.gz"), "rt", encoding="utf-8") as f:
+        raw = json.load(f)
+    template = raw["procedures"]["406191"]
+
+    def procedure(name, n_steps, requires):
+        steps = [dict(template["steps"][0], n=i + 1, title=name, parent=None, exit=False,
+                      min="PT1M", max="PT1M") for i in range(n_steps)]
+        return dict(template, title=name, title_en=name, steps=[], digital_steps=steps,
+                    requires=requires)
+    raw["procedures"] = {"100": procedure("A", 2, []),
+                         "200": procedure("B", 1, [{"id": "100", "alternative": False}])}
+    path = str(tmp_path / "catalogue.gz")
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        json.dump(raw, f)
+    cfg = copy.deepcopy(BUNDLED)
+    cfg["background"].update(rate_per_year=0, services={})
+    cfg["behaviour"].update({**dict(abandon_probability=1, retry_probability=0,
+                                    evidence_probability=1, reuse_evidence_probability=0),
+                             **behaviour})
+    cfg["scenarios"] = [dict(id="s", label="S", procedures=[dict(id="200", p=1, delay_days=[0, 0])],
+                             rate_per_year=dict.fromkeys(cfg["population"]["age_groups"], 1))]
+    gen = g.Generator(g.Catalogue(path, os.path.join(ROOT, "translations_en.json")), cfg, 1)
+    gen.run(10)
+    return gen
+
+
+def test_a_procedure_fails_when_its_required_evidence_was_never_obtained(tmp_path):
+    gen = evidence_never_obtained(tmp_path)
+    needed = [i for i in gen.instances if i["pid"] == "100"]
+    goals = [i for i in gen.instances if i["pid"] == "200"]
+    assert needed and all(i["outcome"] == "abandoned" for i in needed)
+    # the citizen applies all the same, once, and the request is refused
+    assert len(goals) == len(gen.episodes)
+    assert all(i["outcome"] == "unsuccessful" for i in goals)
+    assert not any(i["pid"] == "200" for c in {id(i["citizen"]): i["citizen"]
+                                               for i in goals}.values() for i in c["held"])
+
+
+def test_a_procedure_starts_after_every_attempt_at_its_evidence(tmp_path):
+    gen = evidence_never_obtained(tmp_path)
+    for ep in gen.episodes:
+        mine = [i for i in gen.instances if i["episode"] is ep]
+        goal = next(i for i in mine if i["role"] == "goal")
+        assert all(i["end"] < goal["start"] for i in mine if i["role"] == "evidence")
+
+
+def test_a_procedure_refused_for_lack_of_evidence_is_not_tried_again(tmp_path):
+    gen = evidence_never_obtained(tmp_path, retry_probability=1)
+    goals = [i for i in gen.instances if i["pid"] == "200"]
+    assert goals and all(i["attempt"] == 1 and i["outcome"] == "unsuccessful" for i in goals)
+
+
+def test_every_evidence_request_names_the_request_it_was_made_for(default_run):
+    evidence = [i for i in default_run.instances if i["role"] == "evidence"]
+    assert {"completed", "unsuccessful", "abandoned"} <= {i["outcome"] for i in evidence}
+    for i in evidence:
+        for_ = i.get("supports")
+        assert for_ is not None, (i["case"], i["outcome"])
+        assert for_["citizen"] is i["citizen"] and for_["episode"] is i["episode"]
+        assert for_["start"] > i["end"]
+        assert i["pid"] in [r["id"] for r in CAT.procedures[for_["pid"]]["requires"]]
+
+
+def test_no_procedure_completes_once_evidence_requested_for_it_failed(default_run):
+    # every attempt at an evidence service failed, yet the request it was for completed
+    by_goal: dict = {}
+    for i in default_run.instances:
+        if i["role"] == "evidence" and i.get("supports"):
+            by_goal.setdefault(id(i["supports"]), (i["supports"], {}))[1].setdefault(
+                i["pid"], []).append(i["outcome"])
+    assert by_goal
+    lacking = [goal for goal, got in by_goal.values()
+               if any("completed" not in outcomes for outcomes in got.values())]
+    assert lacking and all(goal["outcome"] == "unsuccessful" for goal in lacking)

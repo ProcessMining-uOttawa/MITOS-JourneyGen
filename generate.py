@@ -212,18 +212,27 @@ class Generator:
         self.n_events = 0
 
     # -- one service instance ------------------------------------------------
-    def instance(self, citizen: dict, pid: str, t: dt.datetime, **truth) -> dict:
+    def instance(self, citizen: dict, pid: str, t: dt.datetime, lacking: bool = False,
+                 **truth) -> dict:
         """One service instance of procedure ``pid`` started at ``t``: a path
         through its counter or digital step tree, with durations drawn
         between the MITOS bounds. ``truth`` (episode, role, attempt, ...)
-        is stored with it. A completed instance is held by the citizen."""
+        is stored with it. A completed instance is held by the citizen.
+
+        A request made while ``lacking`` evidence it requires is refused: it
+        takes the failure branches its step tree has, or stops part-way when
+        it has none, and is unsuccessful."""
         rng, proc = self.rng, self.cat.procedures[pid]
         digital = bool(proc["digital_steps"]) and (
             not proc["steps"] or rng.random() < citizen["digital"])
         path, negative = walk(proc["digital_steps"] if digital else proc["steps"],
-                              rng, self.b["negative_branch_weight"])
+                              rng, 1e9 if lacking else self.b["negative_branch_weight"])
         outcome = "unsuccessful" if negative else "completed"
-        if len(path) > 1 and rng.random() < self.b["abandon_probability"]:
+        if lacking:
+            if not negative and len(path) > 1:
+                path = path[:rng.randint(1, len(path) - 1)]
+            outcome = "unsuccessful"
+        elif len(path) > 1 and rng.random() < self.b["abandon_probability"]:
             path, outcome = path[:rng.randint(1, len(path) - 1)], "abandoned"
         events, clock = [], t
         for s in path:
@@ -265,14 +274,20 @@ class Generator:
 
     # -- obtain a service, with its evidence and retries ----------------------
     def obtain(self, citizen: dict, pid: str, t: dt.datetime, done: dict,
-               overrides: dict, depth: int, **truth):
+               overrides: dict, depth: int, made: list | None = None, **truth):
         """Run ``pid`` until it succeeds or the citizen gives up.
 
         Returns the successful instance, or None. ``done`` maps the services
-        already obtained in this episode to their completion time.
+        already obtained in this episode to their completion time, and every
+        attempt is added to ``made`` when it is given.
+
+        The evidence is requested first, and ``pid`` once every such request
+        has ended. When one of them was never obtained, the citizen applies
+        all the same: that request is refused and is not tried again.
         """
         rng, b = self.rng, self.b
-        gathered = []
+        tries: list = []      # every request for evidence, obtained or not
+        lacking = False
         if depth < b["evidence_depth"]:
             for req in self.cat.procedures[pid]["requires"]:
                 rid = req["id"]
@@ -293,21 +308,22 @@ class Generator:
                         prior["shared"].append(ep)
                     continue
                 ev = self.obtain(citizen, rid, t + dt.timedelta(days=rng.uniform(0, 2)),
-                                 done, overrides, depth + 1,
+                                 done, overrides, depth + 1, tries,
                                  **{**truth, "role": "evidence"})
-                if ev:
-                    gathered.append(ev)
-        if gathered:
-            t = max(t, max(e["end"] for e in gathered)) + dt.timedelta(
+                lacking = lacking or ev is None
+        if tries:
+            t = max(t, max(e["end"] for e in tries)) + dt.timedelta(
                 seconds=rng.uniform(600, 3 * DAY))
         for attempt in range(1, b["max_attempts"] + 1):
-            inst = self.instance(citizen, pid, t, attempt=attempt, **truth)
-            for e in gathered:
+            inst = self.instance(citizen, pid, t, lacking, attempt=attempt, **truth)
+            if made is not None:
+                made.append(inst)
+            for e in tries:
                 e["supports"] = inst
             if inst["outcome"] == "completed":
                 done[pid] = inst["end"]
                 return inst
-            if rng.random() >= b["retry_probability"]:
+            if lacking or rng.random() >= b["retry_probability"]:
                 return None
             t = inst["end"] + dt.timedelta(days=rng.uniform(*b["retry_delay_days"]))
         return None
