@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://mitos-journeygen.streamlit.app"><b>Open the app</b></a> ·
-  <a href="docs/presentation/MITOS-JourneyGen-introduction.pdf"><b>Introduction slides</b></a> ·
+  <a href="docs/presentation/MITOS-JourneyGen-introduction-2026-12.pdf"><b>Introduction slides</b></a> ·
   <a href="docs/methods.md"><b>Method guide</b></a> ·
   <a href="https://processmining-uottawa.github.io/MITOS-JourneyGen/"><b>API documentation</b></a> ·
   <a href="docs/testing.md"><b>Tests</b></a> ·
@@ -28,7 +28,7 @@ in [MITOS](https://mitos.gov.gr), the Greek National Register of Administrative
 Procedures, and the evidence one procedure needs from another comes from MITOS
 too.
 
-![The Start page of the app: four steps to a first result](docs/images/app_start.png)
+![The Start page of the app: four steps to a first result](docs/images/2026-12/app_start.png)
 
 ## Introduction in slides
 
@@ -39,8 +39,8 @@ the ranked integration opportunities, and the journey log opened in
 [PM4Py-UCM](https://github.com/ProcessMining-uOttawa/pm4py-ucm), split into one
 model per kind of journey. Every slide has speaker notes.
 
-- [Read the slides (PDF, 23 pages)](docs/presentation/MITOS-JourneyGen-introduction.pdf)
-- [Download them for PowerPoint (PPTX)](docs/presentation/MITOS-JourneyGen-introduction.pptx)
+- [Read the slides (PDF, 23 pages)](docs/presentation/MITOS-JourneyGen-introduction-2026-12.pdf)
+- [Download them for PowerPoint (PPTX)](docs/presentation/MITOS-JourneyGen-introduction-2026-12.pptx)
 
 The hosted app is at <https://mitos-journeygen.streamlit.app>. When it has
 not been used for a while it sleeps, and waking it takes about a minute.
@@ -161,9 +161,9 @@ them, and the words the tool uses.
 
 | | |
 |---|---|
-| ![A life event told as a story](docs/images/app_scenario.png) | ![Generating 20,000 citizens, with progress and a Stop button](docs/images/app_generate.png) |
+| ![A life event told as a story](docs/images/2026-12/app_scenario.png) | ![Generating 20,000 citizens, with progress and a Stop button](docs/images/2026-12/app_generate.png) |
 | **Scenarios.** *Death of a close relative*, read as a story. | **Generate.** A large run, with its estimate and progress. |
-| ![One citizen's service requests on a time axis](docs/images/app_timeline.png) | ![Four methods scored against the ground truth](docs/images/app_scores.png) |
+| ![One citizen's service requests on a time axis](docs/images/2026-12/app_timeline.png) | ![Four methods scored against the ground truth](docs/images/2026-12/app_scores.png) |
 | **Inspect.** One citizen, four overlapping episodes. | **Score a method.** Every method against the truth. |
 
 **Remarks on unrealistic values.** Where a value is set, and again before a
@@ -415,7 +415,7 @@ python -m pytest tests -q
 ```
 
 About a hundred test cases (all passing; see
-[docs/test_results.md](docs/test_results.md), case by case): worked examples
+[docs/test_results_2026-12.md](docs/test_results_2026-12.md), case by case): worked examples
 whose answers were computed by hand, the rules every generated log promises
 (durations within the MITOS bounds, counter steps in office hours, the retry
 limit, reuse only while a result is valid), each command line end to end, the
@@ -615,7 +615,7 @@ out and states each finding as a recommendation:
 The numbers order the kinds by how much each typically changes for citizens,
 1 the most. That order is a judgement, not a measurement.
 
-![The ten best trade-offs on the default dataset, in the Bundles to integrate view](docs/images/app_opportunities.png)
+![The ten best trade-offs on the default dataset, in the Bundles to integrate view](docs/images/2026-12/app_opportunities.png)
 
 Each recommendation comes with its evidence in a sentence, the requests
 citizens would no longer make, the citizen-days between the two services today

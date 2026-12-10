@@ -71,6 +71,23 @@ MUTANTS = [
     ("prototype/score.py", "prec, rec = hit / max(len(f_pairs), 1), hit / max(len(t_pairs), 1)",
      "prec, rec = hit / max(len(t_pairs), 1), hit / max(len(f_pairs), 1)",
      "precision and recall swapped"),
+    ("generate.py", "lacking = lacking or ev is None", "lacking = False",
+     "a procedure completes without the evidence it requires"),
+    ("generate.py", 'if lacking or rng.random() >= b["retry_probability"]:',
+     'if rng.random() >= b["retry_probability"]:',
+     "a procedure refused for lack of evidence is tried again"),
+    ("generate.py", "done, overrides, depth + 1, tries,", "done, overrides, depth + 1, None,",
+     "evidence requests do not say what they were for"),
+    ("generate.py", 'mode="wb", mtime=0)', 'mode="wb")', "the gzipped log carries the time"),
+    ("prototype/score.py", '"journey_id": found.journey_id.astype(str)}).drop_duplicates()',
+     '"journey_id": found.journey_id.astype(str)})', "a membership given twice counts twice"),
+    ("prototype/score.py", "found = complete(found, truth.case_id)",
+     "found = complete(found, [])", "an instance left out is not a journey of its own"),
+    ("prototype/register.py", "return None if s is None else s / 86400",
+     "return None if s is None else float(int(s / 86400))",
+     "the register drops the hours of a validity"),
+    ("prototype/hawkes.py", "child[order][:-1], True][:len(order)]",
+     "child[order][:-1], True]", "Hawkes fails on a log with nothing to learn"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

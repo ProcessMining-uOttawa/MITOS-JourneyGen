@@ -34,16 +34,20 @@ episodes. Overlapping variants where a method has one.
 | Fixed gap, 7 days | 83% | 39% | 53% | 48% | 88% | 0% | under 1 s |
 | Fixed gap, 30 days | 73% | 75% | 74% | 74% | 68% | 0% | under 1 s |
 | Fixed gap, 90 days | 55% | 95% | 70% | 91% | 47% | 0% | under 1 s |
-| Pair mixture | 77% | 93% | 84% | 86% | 80% | 0% | 11 s |
-| Hawkes process | 91% | 86% | 89% | 83% | 92% | 0% | 4 s |
-| Latent life events | 88% | 86% | 87% | 81% | 84% | 0% | 10 s |
-| Register only | 94% | 29% | 44% | 37% | 97% | 65% | 1 s |
-| Pair mixture + register | 76% | 97% | 85% | 91% | 77% | 43% | 12 s |
-| Hawkes process + register | 90% | 90% | 90% | 88% | 87% | 52% | 5 s |
-| Latent life events + register | 87% | 89% | 88% | 85% | 81% | 61% | 11 s |
+| Pair mixture | 77% | 93% | 84% | 86% | 80% | 0% | 7 s |
+| Hawkes process | 91% | 86% | 89% | 83% | 92% | 0% | 1 s |
+| Latent life events | 88% | 86% | 87% | 81% | 84% | 0% | 8 s per start |
+| Register only | 94% | 29% | 44% | 37% | 97% | 65% | under 1 s |
+| Pair mixture + register | 76% | 97% | 85% | 91% | 77% | 43% | 7 s |
+| Hawkes process + register | 90% | 90% | 90% | 88% | 87% | 52% | 1 s |
+| Latent life events + register | 87% | 89% | 88% | 85% | 81% | 61% | 8 s per start |
 
 How to read the columns:
 
+- **Time**: the fit alone, on the instances already read from the log (median
+  of five runs, December 2026, Python 3.13 on a Windows laptop). The command
+  line adds the time to start and to read the log, and by default fits the
+  latent model from three starts; the app fits it from one.
 - **Precision**: of the pairs of instances a method put in the same journey,
   the share that truly share an episode. Low means it glues unrelated things
   together.

@@ -3,11 +3,14 @@ result, coverage by module, the security scan and the mutation check.
 
     pip install pytest pytest-cov bandit
     python docs/build_test_report.py
+    python docs/build_test_report.py --out docs/test_results_2026-12.md \
+        --mutation docs/mutation_results_2026-12.json    # keep the earlier report
 
 The mutation check takes about fifteen minutes, so it is not run here: its
 last results are read from docs/mutation_results.json, written by
 ``python tests/mutation_check.py --without-golden --json docs/mutation_results.json``.
 """
+import argparse
 import ast
 import json
 import os
@@ -84,12 +87,18 @@ def nosec_lines() -> int:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description="Run the tests and write the test report.")
+    ap.add_argument("--out", default=OUT, help="report to write (default docs/test_results.md)")
+    ap.add_argument("--mutation", default=os.path.join(HERE, "mutation_results.json"),
+                    help="results of the mutation check to include "
+                         "(default docs/mutation_results.json)")
+    args = ap.parse_args()
     sys.path.insert(0, ROOT)
     import generate  # noqa: E402
     with tempfile.TemporaryDirectory() as tmp:
         cases, coverage, took = run_tests(tmp)
     sec = run_bandit()
-    mut_path = os.path.join(HERE, "mutation_results.json")
+    mut_path = args.mutation
     mutation = json.load(open(mut_path, encoding="utf-8")) if os.path.exists(mut_path) else None
 
     passed = sum(1 for c in cases if c["outcome"] == "passed")
@@ -142,10 +151,10 @@ def main() -> None:
             lines.append(f"| {sentence(c['name']).replace('|', '/')} | {c['outcome']} | "
                          f"{c['seconds']:.1f} |")
         lines.append("")
-    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+    with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines).rstrip() + "\n")
     print(f"{passed} of {len(cases)} passed, {total['percent_covered']:.0f}% coverage; "
-          f"wrote {OUT}")
+          f"wrote {args.out}")
 
 
 if __name__ == "__main__":
