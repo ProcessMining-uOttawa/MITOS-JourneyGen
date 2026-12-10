@@ -17,8 +17,8 @@ what MITOS-JourneyGen does and how to run it.
 
 | File | What it is |
 |---|---|
-| `images/` | Screenshots of the app and of PM4Py-UCM shown in the main README. Those in `images/2026-12/` show the default dataset as regenerated in December 2026; the app screenshots beside them are from release 1.0.0. |
-| `presentation/` | The introduction slides, as PDF (readable on GitHub) and PPTX. The `-2026-12` pair shows the regenerated default dataset on the MITOS-JourneyGen slides; its PM4Py-UCM slides (10, 11, 16 to 20) still show the 1.0.0 journey log. The pair without a date is the 1.0.0 deck. |
+| `images/` | Screenshots of the app and of PM4Py-UCM shown in the main README. Those in `images/2026-12/` show the default dataset as regenerated in December 2026; the screenshots beside them are from release 1.0.0. |
+| `presentation/` | The introduction slides, as PDF (readable on GitHub) and PPTX. The `-2026-12` pair shows the regenerated default dataset on the MITOS-JourneyGen slides; its PM4Py-UCM slides are redone with PM4Py-UCM 0.10.0rc6. The pair without a date is the 1.0.0 deck. |
 | `build_api_docs.py` | Builds the API documentation into `api/` (not committed) with pdoc: `pip install pdoc`, then `python docs/build_api_docs.py`. |
 | `build_test_report.py` | Runs the tests with coverage and bandit and rewrites `test_results.md`: `python docs/build_test_report.py`. |
 | `mutation_results.json`, `mutation_results_2026-12.json` | The results of the mutation check at release 1.0.0 and in December 2026, read by `build_test_report.py` (`--mutation`). Refresh it with `python tests/mutation_check.py --without-golden --json docs/mutation_results.json` (about fifteen minutes). |

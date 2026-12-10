@@ -696,20 +696,22 @@ interval log and mines a map of the services citizens chain together, with the
 organisations as components, so the points where a journey crosses from one
 body to another are visible. Mine one model per kind; all kinds in one model
 is too much to read. Since PM4Py-UCM 0.9.3 the simplest way is *Split by
-attribute* in the sidebar of the Model view, set to `case:kind`: one model per
+attribute* in the sidebar, set to `case:kind` (version 0.10 suggests it): one model per
 kind under a root map with one stub per kind (in Python,
 `discover_ucm_by_attribute(log, "case:kind")`). A model family partitioned on
 `kind`, or a filter, works too. Use the XES rather than the CSV to keep both
 timestamps.
 
-![PM4Py-UCM, Model view: the journey log split by case:kind](docs/images/pm4py_ucm_split_by_kind.png)
+![PM4Py-UCM, Model view: the journey log split by case:kind](docs/images/2026-12/pm4py_ucm_split_by_kind.png)
 
 The model for *Getting a passport*, in BPMN notation, with the organisations as
 coloured boxes: MyPhoto and the solemn declaration (Digital Governance) before the
 issuance (Citizen Protection), and a birth certificate (Interior) only when
-none is valid.
+none is valid. Both pictures are from PM4Py-UCM 0.10.0rc6. The app of that
+version divides each kind into smaller maps; this one is the kind as a single
+map, as the Python call above gives it.
 
-![The passport journeys mined by PM4Py-UCM, in BPMN notation](docs/images/pm4py_ucm_passport_bpmn.png)
+![The passport journeys mined by PM4Py-UCM, in BPMN notation](docs/images/2026-12/pm4py_ucm_passport_bpmn.png)
 
 The same split works on the raw `events.csv`, set to `service`: one model per
 procedure, which describes each procedure but not which go together.
