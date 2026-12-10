@@ -191,15 +191,15 @@ your own machine and 5,000 when hosted, where the whole log is held in memory
 on a shared machine; set `MITOS_MAX_CITIZENS` to change that, or use the
 command line.
 
-With the defaults (2,000 citizens, seed 1) the log has 76,374 events in 10,515
-service instances of 55 services, used by 1,769 citizens (the others used no
-service in the window). 4,696 instances belong to 920 life-event episodes and
-5,819 are background. 23 instances serve more than one purpose: 11 belong to
-one episode and were reused by another, and 12 are background uses that an
+With the defaults (2,000 citizens, seed 1) the log has 75,064 events in 10,290
+service instances of 55 services, used by 1,765 citizens (the others used no
+service in the window). 4,522 instances belong to 955 life-event episodes and
+5,768 are background. 26 instances serve more than one purpose: 8 belong to
+one episode and were reused by another, and 18 are background uses that an
 episode later reused.
 
 `--rate-scale 4` multiplies every life-event rate. It is a stress test: the
-episodes of one citizen overlap far more often, and about 1 instance in 150 is
+episodes of one citizen overlap far more often, and about 1 instance in 145 is
 shared.
 
 ## What is written
@@ -268,7 +268,11 @@ belongs to that episode too. So the true grouping is not a partition.
    The procedure is requested once every request for its evidence has ended.
    When one of them failed for good (unsuccessful or abandoned, and not
    retried with success), the citizen applies all the same: that request is
-   refused, is `unsuccessful`, and is not tried again.
+   refused, is `unsuccessful`, and is not tried again. A refused request takes
+   the failure branches MITOS publishes for the procedure. Where there is
+   none, it goes some of the way, never as far as its last step, and ends on
+   the activity *Application refused: required evidence missing (synthetic
+   step)*: the only activity in a log that MITOS does not publish.
 5. **Instances.** An instance walks the procedure's step tree. Where the tree
    branches, a branch whose name signals failure (rejection, incomplete
    documents, failed authentication) is taken rarely. Step durations are drawn
@@ -294,7 +298,8 @@ getting married, retiring, losing a job, moving to another municipality,
 starting university, getting a passport. Each names real MITOS procedures by id.
 
 **The procedures, their steps, their durations and their evidence links are
-MITOS's. Everything else is an assumption of this dataset**: which procedures
+MITOS's** (but for the one refusal step marked as synthetic, in step 4 above).
+**Everything else is an assumption of this dataset**: which procedures
 form a scenario, how often a life event happens, the probability that a citizen
 starts each procedure, the delays, the reuse and retry behaviour, the
 background rates. None of it is measured. Change it in `scenarios.json`; the
@@ -502,26 +507,26 @@ other two.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Journeys clean |
 |---|---|---|---|---|---|
-| Mixture, overlapping | 77% | 93% | 84% | 86% | 80% |
-| Mixture, partition | 71% | 98% | 83% | 96% | 80% |
-| Hawkes, overlapping | 91% | 86% | 89% | 83% | 92% |
-| Hawkes, partition | 92% | 85% | 88% | 83% | 92% |
-| Latent, overlapping | 88% | 86% | 87% | 81% | 84% |
-| Latent, partition | 88% | 84% | 86% | 81% | 85% |
-| Best fixed gap (30 days) | 73% | 75% | 74% | 74% | 68% |
+| Mixture, overlapping | 85% | 94% | 89% | 84% | 80% |
+| Mixture, partition | 78% | 98% | 87% | 94% | 81% |
+| Hawkes, overlapping | 94% | 84% | 89% | 83% | 94% |
+| Hawkes, partition | 94% | 82% | 88% | 83% | 94% |
+| Latent, overlapping | 93% | 79% | 85% | 76% | 91% |
+| Latent, partition | 93% | 77% | 84% | 75% | 91% |
+| Best fixed gap (30 days) | 74% | 74% | 74% | 79% | 73% |
 
 On a 10,000-citizen log the latent model's 12 kinds include one for each of the
 eight scenarios, and more than 90% of its journeys fall in the kind of their
-scenario. On the default log, with 45 university episodes, that scenario gets
-only a small kind of its own: most of its journeys fall in another kind.
+scenario. On the default log, with 49 university episodes, that scenario gets
+no clear kind of its own: its journeys share kinds with other life events.
 
 Precision and recall are over pairs of instances: "share a journey" against
 "share a true episode". These are prototypes, with hand-set thresholds and no
 control for the number of service pairs tested.
 
 **No log-only method finds the truly shared instances.** With `--rate-scale 4`
-and 10,000 citizens, 843 instances are shared; the overlapping mixture puts 6%
-of them in two journeys, Hawkes 2% and the latent model 3%. Overlap helps by not
+and 10,000 citizens, 849 instances are shared; the overlapping mixture puts 7%
+of them in two journeys, Hawkes 2% and the latent model 2%. Overlap helps by not
 merging two episodes through a bridge, not by recognising a reused certificate.
 A reuse leaves no event: the second episode simply lacks a request.
 
@@ -543,11 +548,11 @@ earlier A the citizen holds; that A stays in its own journey too.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Shared found |
 |---|---|---|---|---|---|
-| Hawkes | 91% | 86% | 89% | 83% | 0% |
-| Hawkes + register | 90% | 90% | 90% | 88% | 52% |
-| Mixture + register | 76% | 97% | 85% | 91% | 43% |
-| Latent + register | 87% | 89% | 88% | 85% | 61% |
-| Register only | 94% | 29% | 44% | 37% | 65% |
+| Hawkes | 94% | 84% | 89% | 83% | 0% |
+| Hawkes + register | 93% | 90% | 92% | 89% | 62% |
+| Mixture + register | 84% | 96% | 90% | 89% | 50% |
+| Latent + register | 91% | 82% | 87% | 79% | 50% |
+| Register only | 94% | 31% | 46% | 41% | 42% |
 
 The register alone is precise and badly incomplete, worse than a fixed gap:
 it knows that a pension needs a certificate, not that a move brings both a
@@ -557,8 +562,8 @@ does the one thing learning cannot, and little else.
 Read these numbers with care. The generator built its bundles from the same
 evidence links, so the register fits this data better than it would fit real
 logs, where not every requirement is exercised and not every dependency is
-written down. The default dataset has only 23 shared instances; with
-`--rate-scale 4` and 10,000 citizens (843 of them) Hawkes + register finds 73%.
+written down. The default dataset has only 26 shared instances; with
+`--rate-scale 4` and 10,000 citizens (849 of them) Hawkes + register finds 70%.
 
 ## From journeys to an answer
 
@@ -591,9 +596,10 @@ the kind of life event as the case attribute `kind` when it is known.
 | `repeated_requests.csv` | Services requested more than once inside a journey. |
 
 On the default dataset, with the true episodes, the strongest candidates are
-*MyPhoto* then *Greek passport* (177 journeys, 3 days apart, two ministries)
-and *Declaration of a death* then *Death registration act* (156 journeys). The
-death registration act is requested again in 68% of the journeys that hold it:
+*Solemn declaration* then *Greek passport* (222 journeys, 3 days apart, two
+ministries), *MyPhoto* then *Greek passport* (191 journeys) and *Declaration
+of a death* then *Death registration act* (123 journeys). The
+death registration act is requested again in 69% of the journeys that hold it:
 the duplication an integration would remove.
 
 ### From tables to recommendations
@@ -636,7 +642,7 @@ nobody wrote down.
 and a lift of 1.5. An unordered pair is left out when both services already
 belong to the entry point of their life event: the entry point says once what
 the pairs would say for every two of its services. On the default dataset that
-leaves 83 recommendations, 17 of them unordered pairs.
+leaves 85 recommendations, 23 of them unordered pairs.
 
 **Failed requests.** `truth_instances.csv` says how each request ended, as a
 real system's status field would. With it, each recommendation counts the
@@ -646,7 +652,8 @@ back to try again, and that count weighs in the score. `journey_log` carries
 draws failures at random, except that a procedure is refused when evidence it
 requires was never obtained (itself a random failure). So here the counts
 mostly say how failure-prone the services are; `supports_case` in the truth
-tells which refusals followed from missing evidence.
+tells which refusals followed from missing evidence, and in the log those
+that MITOS gives no failure branch end on the synthetic refusal step.
 
 **The ten best trade-offs.** Every recommendation gets a score from 0 to 100,
 and the report opens with the ten highest, at most three per kind of journey
@@ -658,11 +665,11 @@ certainty (full when MITOS confirms the pair, less when it does not or when the
 lift is low) and effort (full at level 1, down to 55% at level 4). The weights are choices;
 they make the ranking reproducible and open to argument, not right.
 
-On the default dataset the list opens with *Death registration act* and
-*Certificate of closest relatives* as one step (130 journeys, one organisation,
-confirmed by MITOS, 73 failed requests among those concerned, score 48), then
-one entry point for getting a passport (228 journeys, score 44) and for a death
-in the family (157 journeys, score 44).
+On the default dataset the list opens with one entry point for getting a
+passport (275 journeys, two organisations, 115 failed requests among those
+concerned, score 52), then one for a death in the family (123 journeys, score
+35), then *Death registration act* and *Certificate of closest relatives* as
+one step (100 journeys, one organisation, confirmed by MITOS, score 34).
 
 **The ranking travels with the log.** `journey_log` carries it as attributes:
 

@@ -17,31 +17,31 @@
   "licence": "CC BY-SA 4.0",
   "retrieved": "2026-11-16"
  },
- "citizens": 1769,
- "instances": 10515,
- "events": 76374,
+ "citizens": 1765,
+ "instances": 10290,
+ "events": 75064,
  "services": 55,
- "episodes": 920,
+ "episodes": 955,
  "episodes_by_scenario": {
-  "death_of_relative": 164,
-  "birth_of_child": 86,
-  "marriage": 56,
-  "retirement": 60,
-  "job_loss": 135,
-  "moving_home": 132,
-  "starting_university": 45,
-  "passport": 242
+  "death_of_relative": 138,
+  "birth_of_child": 68,
+  "marriage": 63,
+  "retirement": 79,
+  "job_loss": 134,
+  "moving_home": 133,
+  "starting_university": 49,
+  "passport": 291
  },
  "instances_by_origin": {
-  "scenario": 4696,
-  "background": 5819
+  "scenario": 4522,
+  "background": 5768
  },
  "outcomes": {
-  "completed": 9450,
-  "unsuccessful": 637,
-  "abandoned": 428
+  "completed": 9244,
+  "unsuccessful": 594,
+  "abandoned": 452
  },
- "instances_shared_between_episodes": 11,
- "background_instances_reused_by_an_episode": 12,
+ "instances_shared_between_episodes": 8,
+ "background_instances_reused_by_an_episode": 18,
  "labels_left_in_greek": 0
 }

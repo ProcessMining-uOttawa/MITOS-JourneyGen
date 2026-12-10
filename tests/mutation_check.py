@@ -96,6 +96,8 @@ MUTANTS = [
      "the register command ignores instances an answer leaves out"),
     ("prototype/hawkes.py", "if inst.empty:   # nothing happened in this log",
      "if False:   # nothing happened in this log", "Hawkes fails on a log without any event"),
+    ("generate.py", "if len(path) > 1 else []) + [REFUSAL]", "if len(path) > 1 else path)",
+     "a refused request shows its steps and no refusal"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

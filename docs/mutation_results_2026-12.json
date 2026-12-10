@@ -232,6 +232,13 @@
    "bug": "Hawkes fails on a log without any event",
    "verdict": "killed",
    "caught_by": "FAILED tests/test_command_line.py::test_a_log_without_any_event_gives_no_journey[hawkes-_hawkes]"
+  },
+  {
+   "n": 34,
+   "file": "generate.py",
+   "bug": "a refused request shows its steps and no refusal",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_refused_request_never_shows_the_step_that_grants_it"
   }
  ]
 }

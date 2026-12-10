@@ -38,6 +38,15 @@ __version__ = "1.0.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAY = 86400.0
 
+# The one step of a log that MITOS does not publish. A request made without
+# evidence it requires is refused; when the procedure's step tree has no
+# failure branch to take, the refusal is this step, marked as synthetic in
+# both languages so that nobody takes it for a published one.
+REFUSAL = {"n": 0, "title": "Απόρριψη αίτησης λόγω έλλειψης δικαιολογητικού (συνθετικό βήμα)",
+           "role": "Αρμόδιος Υπάλληλος", "how": None, "min": "PT1M", "max": "PT10M",
+           "parent": None, "exit": True}
+REFUSAL_EN = "Application refused: required evidence missing (synthetic step)"
+
 _ISO = re.compile(r"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?"
                   r"(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$")
 # Greek step titles that mark the unhappy side of a branch: rejection,
@@ -108,7 +117,7 @@ class Catalogue:
             with open(translations, encoding="utf-8") as f:
                 extra = json.load(f)
         self.extra_titles = extra.get("titles", {})
-        self.extra_strings = extra.get("strings", {})
+        self.extra_strings = {REFUSAL["title"]: REFUSAL_EN, **extra.get("strings", {})}
         self.untranslated: set = set()
 
     def en(self, text: str | None) -> str:
@@ -219,9 +228,10 @@ class Generator:
         between the MITOS bounds. ``truth`` (episode, role, attempt, ...)
         is stored with it. A completed instance is held by the citizen.
 
-        A request made while ``lacking`` evidence it requires is refused: it
-        takes the failure branches its step tree has, or stops part-way when
-        it has none, and is unsuccessful."""
+        A request made while ``lacking`` evidence it requires is refused and
+        is unsuccessful. It takes the failure branches its step tree has.
+        When it has none, the request goes some of the way, never as far as
+        its last step, and ends on the synthetic ``REFUSAL`` step."""
         rng, proc = self.rng, self.cat.procedures[pid]
         digital = bool(proc["digital_steps"]) and (
             not proc["steps"] or rng.random() < citizen["digital"])
@@ -229,8 +239,10 @@ class Generator:
                               rng, 1e9 if lacking else self.b["negative_branch_weight"])
         outcome = "unsuccessful" if negative else "completed"
         if lacking:
-            if not negative and len(path) > 1:
-                path = path[:rng.randint(1, len(path) - 1)]
+            if not negative:
+                # no failure branch to take: stop before the last step, which
+                # may be the one that grants the request, and refuse
+                path = (path[:rng.randint(1, len(path) - 1)] if len(path) > 1 else []) + [REFUSAL]
             outcome = "unsuccessful"
         elif len(path) > 1 and rng.random() < self.b["abandon_probability"]:
             path, outcome = path[:rng.randint(1, len(path) - 1)], "abandoned"
