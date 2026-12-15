@@ -458,8 +458,9 @@ def scored(opp: pd.DataFrame) -> pd.DataFrame:
     * benefit: half of it is reach (journeys concerned, against the largest in
       the table), 35% the requests saved, 15% the citizen-days between the two
       services. When the log says which requests failed, 15% goes to the
-      failed requests concerned instead, taken evenly from the other three:
-      an integration removes the occasions on which those failures happen;
+      failed requests concerned instead, and the other three shrink in
+      proportion (to 42.5%, 29.75% and 12.75%): an integration removes the
+      occasions on which those failures happen;
     * certainty: 1 when MITOS confirms the dependency, 0.85 when the register
       was not consulted or does not apply, 0.65 when the pair is not in MITOS;
       and for pairs, less when the lift is below 2;

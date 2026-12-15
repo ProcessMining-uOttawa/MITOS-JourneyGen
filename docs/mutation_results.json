@@ -1,6 +1,6 @@
 {
  "without_golden": true,
- "date": "2026-11-19",
+ "date": "2026-12-10",
  "mutants": [
   {
    "n": 1,
@@ -35,7 +35,7 @@
    "file": "generate.py",
    "bug": "waits for a missing procedure accepted",
    "verdict": "killed",
-   "caught_by": "FAILED tests/test_review.py::test_a_procedure_waiting_for_one_the_scenario_does_not_list_stops_a_run"
+   "caught_by": "ERROR tests/test_command_line.py::test_generate_writes_the_log_the_truth_and_a_manifest"
   },
   {
    "n": 6,
@@ -155,6 +155,90 @@
    "bug": "precision and recall swapped",
    "verdict": "killed",
    "caught_by": "FAILED tests/test_score.py::test_pair_scores_on_a_case_worked_out_by_hand"
+  },
+  {
+   "n": 23,
+   "file": "generate.py",
+   "bug": "a procedure completes without the evidence it requires",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_procedure_fails_when_its_required_evidence_was_never_obtained"
+  },
+  {
+   "n": 24,
+   "file": "generate.py",
+   "bug": "a procedure refused for lack of evidence is tried again",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_procedure_refused_for_lack_of_evidence_is_not_tried_again"
+  },
+  {
+   "n": 25,
+   "file": "generate.py",
+   "bug": "evidence requests do not say what they were for",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_procedure_starts_after_every_attempt_at_its_evidence"
+  },
+  {
+   "n": 26,
+   "file": "generate.py",
+   "bug": "the gzipped log carries the time",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_same_seed_gives_the_same_gzipped_bytes_whenever_it_is_run"
+  },
+  {
+   "n": 27,
+   "file": "prototype/score.py",
+   "bug": "a membership given twice counts twice",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_score_by_scenario_follows_the_same_rules_as_the_overall_score[ids0-rows0-0.0]"
+  },
+  {
+   "n": 28,
+   "file": "prototype/score.py",
+   "bug": "an instance left out is not a journey of its own",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_score_by_scenario_follows_the_same_rules_as_the_overall_score[ids1-rows1-100.0]"
+  },
+  {
+   "n": 29,
+   "file": "prototype/register.py",
+   "bug": "the register drops the hours of a validity",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_register_reads_a_validity_in_hours_as_the_generator_does"
+  },
+  {
+   "n": 30,
+   "file": "prototype/hawkes.py",
+   "bug": "Hawkes fails on a log with nothing to learn",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_a_log_with_nothing_to_learn_gives_single_journeys[hawkes-_hawkes-tables1]"
+  },
+  {
+   "n": 31,
+   "file": "prototype/score.py",
+   "bug": "shared instances with numeric ids are never found",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_score.py::test_case_ids_may_be_numbers"
+  },
+  {
+   "n": 32,
+   "file": "prototype/register.py",
+   "bug": "the register command ignores instances an answer leaves out",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_the_register_command_counts_an_instance_left_out_as_a_journey"
+  },
+  {
+   "n": 33,
+   "file": "prototype/hawkes.py",
+   "bug": "Hawkes fails on a log without any event",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_command_line.py::test_a_log_without_any_event_gives_no_journey[hawkes-_hawkes]"
+  },
+  {
+   "n": 34,
+   "file": "generate.py",
+   "bug": "a refused request shows its steps and no refusal",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_refused_request_never_shows_the_step_that_grants_it"
   }
  ]
 }

@@ -33,6 +33,8 @@ from scipy.special import erf
 from discover import candidate_pairs, components, instances, lognormal
 
 BIN = 30.0  # days, resolution of the background rate over the calendar
+PAIR_COLUMNS = ["service_a", "service_b", "name_a", "name_b", "triggered_per_a", "triggered",
+                "median_delay_days", "window_from_days", "window_to_days"]
 
 
 def fit(inst: pd.DataFrame, min_pairs: int = 15, min_triggered: float = 5.0,
@@ -44,6 +46,11 @@ def fit(inst: pd.DataFrame, min_pairs: int = 15, min_triggered: float = 5.0,
     citizen through a log-normal kernel per pair of services, fitted by EM.
     Returns the triggering pairs, the overlapping journeys, a partition, and
     the number of instances expected to be spontaneous."""
+    if inst.empty:   # nothing happened in this log
+        none = pd.DataFrame({"case_id": pd.Series(dtype=str),
+                             "journey_id": pd.Series(dtype=int)})
+        return (pd.DataFrame(columns=PAIR_COLUMNS), none,
+                none.assign(p_spontaneous=pd.Series(dtype=float)), 0.0)
     inst = inst.reset_index(drop=True)
     t0 = inst.start.min()
     day = ((inst.start - t0).dt.total_seconds() / 86400).to_numpy()
@@ -126,7 +133,8 @@ def fit(inst: pd.DataFrame, min_pairs: int = 15, min_triggered: float = 5.0,
     # most likely parent of each instance, unless the instance is more likely
     # spontaneous than triggered by any of its possible parents taken together
     order = np.lexsort((p, child))
-    last = np.r_[child[order][1:] != child[order][:-1], True]
+    # with no candidate pair at all, nothing has a parent
+    last = np.r_[child[order][1:] != child[order][:-1], True][:len(order)]
     best_child, best_parent, best_p = child[order][last], parent[order][last], p[order][last]
     linked = p0[best_child] < 0.5
     edges = list(zip(best_parent[linked], best_child[linked]))
@@ -166,7 +174,7 @@ def fit(inst: pd.DataFrame, min_pairs: int = 15, min_triggered: float = 5.0,
              "window_from_days": round(math.exp(mu[k] - 1.645 * sigma[k]), 2),
              "window_to_days": round(math.exp(mu[k] + 1.645 * sigma[k]), 2)}
             for k in np.flatnonzero(alpha > 0)]
-    pairs = pd.DataFrame(rows).sort_values("triggered", ascending=False)
+    pairs = pd.DataFrame(rows, columns=PAIR_COLUMNS).sort_values("triggered", ascending=False)
     return pairs, journeys, partition, p0.sum()
 
 

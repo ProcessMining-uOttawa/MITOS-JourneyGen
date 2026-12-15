@@ -18,10 +18,10 @@ what MITOS-JourneyGen does and how to run it.
 | File | What it is |
 |---|---|
 | `images/` | Screenshots of the app and of PM4Py-UCM shown in the main README. |
-| `presentation/` | The introduction slides, as PDF (readable on GitHub) and PPTX. They are copies: edit the source deck, then replace both files. |
+| `presentation/` | The introduction slides, as PDF (readable on GitHub) and PPTX. Those of an earlier release are in that release's tag. |
 | `build_api_docs.py` | Builds the API documentation into `api/` (not committed) with pdoc: `pip install pdoc`, then `python docs/build_api_docs.py`. |
 | `build_test_report.py` | Runs the tests with coverage and bandit and rewrites `test_results.md`: `python docs/build_test_report.py`. |
-| `mutation_results.json` | The last results of the mutation check, read by `build_test_report.py`. Refresh it with `python tests/mutation_check.py --without-golden --json docs/mutation_results.json` (about fifteen minutes). |
+| `mutation_results.json` | The last results of the mutation check, read by `build_test_report.py`. Refresh it with `python tests/mutation_check.py --without-golden --json docs/mutation_results.json` (about half an hour). |
 
 ## Keeping them current
 
@@ -31,5 +31,5 @@ what MITOS-JourneyGen does and how to run it.
   refresh `mutation_results.json` first, then the report.
 - The API documentation updates itself at each release (the *API
   documentation* workflow); nothing to commit.
-- Screenshots are made by hand (with version 0.1.x of the app); replace them
-  when the app changes visibly.
+- Screenshots and slides are replaced when the app or the default dataset
+  changes visibly; an earlier release keeps its own in its tag.

@@ -4,6 +4,59 @@ What changed in each release of MITOS-JourneyGen, newest first. Changes to the
 MITOS catalogue itself are in [CATALOGUE_CHANGES.md](CATALOGUE_CHANGES.md) once
 a monthly refresh has found any.
 
+## 1.0.1 - 2026-12-15
+
+Fixes from two external reviews of 1.0.0 (code, tests, documentation and
+accessibility). **Generated logs change**: two of the fixes are in the
+generator, so the same seed no longer gives the log that 1.0.0 gave. The
+default dataset in `out/` is regenerated (75,064 events, 10,290 service
+instances, 955 episodes), and every figure, screenshot and slide that quotes
+it is redone. File formats and command lines are unchanged.
+
+**Generator**
+
+- A procedure is requested once every request for its evidence has ended.
+  When evidence it requires was never obtained, the citizen applies all the
+  same and the request is refused: it is `unsuccessful` and is not tried
+  again. In 1.0.0 such a procedure could complete, and could even start
+  before the failed evidence request.
+- A refused request takes the failure branches MITOS publishes for the
+  procedure. Where there is none, it ends on one activity that MITOS does not
+  publish, *Application refused: required evidence missing (synthetic step)*,
+  and never shows the step that would grant it.
+- `supports_case` is filled on every evidence request, obtained or not.
+- Gzipped XES carries no time or file name in its header: the same seed gives
+  the same bytes.
+
+**Scoring and methods**
+
+- A membership given twice counts once; an instance an answer leaves out
+  counts as a journey of its own, in the scores, in the table by scenario and
+  in the register command; case ids may be numbers.
+- The pair mixture, Hawkes and latent methods no longer stop on a log with
+  nothing to learn or with no event at all.
+- The register reads validities in hours and minutes, as the generator does.
+
+**App**
+
+- An uploaded answer is scored again when it is replaced under the same file
+  name, and reaches the Bundles view whatever its file is called.
+- Inspect counts each shared instance once.
+- Accessibility: *Read in full* under each recommendation opens its text by
+  keyboard or touch; score numbers meet the contrast threshold in both
+  themes; the tables have names for assistive technology.
+
+**Documentation and tests**
+
+- Corrected: the number of shared instances, how the 15% for failed requests
+  is taken, how the chance curve is sampled, what `--kinds` counts, which
+  journeys *journeys clean* counts, and what the register does to *shared
+  found*.
+- The slides and screenshots show the new dataset; the PM4Py-UCM slides use
+  PM4Py-UCM 0.10.0rc6.
+- 136 test cases (104 in 1.0.0), each new one checked to fail before its fix;
+  34 planted bugs, all caught; coverage about 93%.
+
 ## 1.0.0 - 2026-11-19
 
 The first stable release: the generator, its file formats and its command

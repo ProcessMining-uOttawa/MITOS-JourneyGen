@@ -26,24 +26,28 @@ citizen reused a certificate they already held.
 
 ## Scores on the default dataset
 
-2,000 citizens, seed 1, catalogue of 2026-11-16: 10,568 service instances, 953
+2,000 citizens, seed 1, catalogue of 2026-11-16: 10,290 service instances, 955
 episodes. Overlapping variants where a method has one.
 
 | Method | Precision | Recall | F1 | Episodes whole | Journeys clean | Shared found | Time |
 |---|---|---|---|---|---|---|---|
-| Fixed gap, 7 days | 83% | 40% | 54% | 51% | 87% | 0% | under 1 s |
-| Fixed gap, 30 days | 74% | 68% | 71% | 73% | 69% | 0% | under 1 s |
-| Fixed gap, 90 days | 56% | 93% | 70% | 91% | 47% | 0% | under 1 s |
-| Pair mixture | 82% | 95% | 88% | 84% | 79% | 0% | 11 s |
-| Hawkes process | 94% | 86% | 90% | 82% | 92% | 0% | 4 s |
-| Latent life events | 92% | 87% | 89% | 80% | 87% | 0% | 10 s |
-| Register only | 95% | 28% | 43% | 38% | 96% | 44% | 1 s |
-| Pair mixture + register | 81% | 98% | 89% | 91% | 76% | 78% | 12 s |
-| Hawkes process + register | 92% | 90% | 91% | 88% | 88% | 91% | 5 s |
-| Latent life events + register | 90% | 90% | 90% | 85% | 83% | 83% | 11 s |
+| Fixed gap, 7 days | 82% | 42% | 56% | 54% | 90% | 0% | under 1 s |
+| Fixed gap, 30 days | 74% | 74% | 74% | 79% | 73% | 0% | under 1 s |
+| Fixed gap, 90 days | 55% | 92% | 69% | 92% | 52% | 0% | under 1 s |
+| Pair mixture | 85% | 94% | 89% | 84% | 80% | 0% | 7 s |
+| Hawkes process | 94% | 84% | 89% | 83% | 94% | 0% | 1 s |
+| Latent life events | 93% | 79% | 85% | 76% | 91% | 0% | 8 s per start |
+| Register only | 94% | 31% | 46% | 41% | 96% | 42% | under 1 s |
+| Pair mixture + register | 84% | 96% | 90% | 89% | 77% | 50% | 7 s |
+| Hawkes process + register | 93% | 90% | 92% | 89% | 89% | 62% | 1 s |
+| Latent life events + register | 91% | 82% | 87% | 79% | 86% | 50% | 8 s per start |
 
 How to read the columns:
 
+- **Time**: the fit alone, on the instances already read from the log (median
+  of five runs, December 2026, Python 3.13 on a Windows laptop). The command
+  line adds the time to start and to read the log, and by default fits the
+  latent model from three starts; the app fits it from one.
 - **Precision**: of the pairs of instances a method put in the same journey,
   the share that truly share an episode. Low means it glues unrelated things
   together.
@@ -51,10 +55,12 @@ How to read the columns:
   put together. Low means it splits episodes.
 - **F1**: one number combining the two.
 - **Episodes whole**: true episodes that fit entirely inside one journey.
-- **Journeys clean**: journeys that hold nothing from outside one episode.
+- **Journeys clean**: journeys that hold nothing from outside one episode,
+  among the journeys that hold at least one instance of an episode. A journey
+  made only of background instances is not counted, in either direction.
 - **Shared found**: of the truly shared instances, those placed in two or more
-  journeys. This dataset has only 23 of them, so that column moves a lot by
-  chance; on a log with 918 of them, Hawkes + register found 73%.
+  journeys. This dataset has only 26 of them, so that column moves a lot by
+  chance; on a log with 849 of them, Hawkes + register found 70%.
 
 Two cautions. The numbers are for one generated log, and the generator's
 delays are smoother than real ones. And the generator builds its bundles from
@@ -85,8 +91,10 @@ populations: related uses, whose delay is concentrated, and chance uses, whose
 delay is spread out. Fit that blend.
 
 **How.** The related part is a log-normal. The chance part is *measured*: it is
-the delay between the same two services used by *different* citizens, so it
-follows whatever calendar the log has. A pair is kept when the blend explains
+the delay between a use of the first service and a use of the second drawn
+independently from the whole log, whoever made them, so it follows whatever
+calendar the log has. (On a large log the two nearly always come from
+different citizens; on a small one they may not.) A pair is kept when the blend explains
 the delays clearly better than chance alone (a BIC gain) and has enough
 support. Each pair of instances then gets a probability of being linked.
 
@@ -158,12 +166,16 @@ how many per event, and when. This is the only output that states the bundles
 themselves, which is the original question.
 
 **Good at.** Naming bundles. On a 10,000-citizen log its 12 kinds included one
-for each of the eight true scenarios, with 90% of journeys in the right kind.
+for each of the eight true scenarios, with more than 90% of journeys in the
+right kind.
 
-**Bad at.** Small logs: with 52 episodes of a scenario it finds no kind for it.
+**Bad at.** Small logs: with 49 episodes of a scenario it finds no clear kind
+for it, and its journeys share kinds with other life events.
 Loosely tied bundles, where the first instance predicts the rest poorly. It is
 the slowest, and the number of kinds must be chosen: 8, 12 and 16 give nearly
-the same journeys but different kinds.
+the same journeys but different kinds. One of the kinds asked for is always
+"no life event", so `--kinds 12` gives at most 11 kinds of life event. The
+command line keeps the best of three random starts; the app runs one.
 
 ## The methods that use the register
 
@@ -201,7 +213,10 @@ to the journey. The A stays in its own journey as well.
 citizen reuses a certificate, the second episode contains no request for it:
 there is no event to learn from, only an absence. The register turns that
 absence into a link. It lifts shared instances found from about 0% to between
-70% and 90%.
+50% and 62% on the default dataset, which has only 26 of them, and to 70% for
+Hawkes on a log with 849. It also flags many instances that are not shared:
+"shared found" counts the shared instances it finds, not how many of those it
+flags are right.
 
 **Cost.** A little precision: it sometimes attaches a certificate the citizen
 held but did not in fact reuse. Overall scores move by about one point.
