@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://mitos-journeygen.streamlit.app"><b>Open the app</b></a> ·
-  <a href="docs/presentation/MITOS-JourneyGen-introduction-2026-12.pdf"><b>Introduction slides</b></a> ·
+  <a href="docs/presentation/MITOS-JourneyGen-introduction.pdf"><b>Introduction slides</b></a> ·
   <a href="docs/methods.md"><b>Method guide</b></a> ·
   <a href="https://processmining-uottawa.github.io/MITOS-JourneyGen/"><b>API documentation</b></a> ·
   <a href="docs/testing.md"><b>Tests</b></a> ·
@@ -28,7 +28,7 @@ in [MITOS](https://mitos.gov.gr), the Greek National Register of Administrative
 Procedures, and the evidence one procedure needs from another comes from MITOS
 too.
 
-![The Start page of the app: four steps to a first result](docs/images/2026-12/app_start.png)
+![The Start page of the app: four steps to a first result](docs/images/app_start.png)
 
 ## Introduction in slides
 
@@ -39,8 +39,8 @@ the ranked integration opportunities, and the journey log opened in
 [PM4Py-UCM](https://github.com/ProcessMining-uOttawa/pm4py-ucm), split into one
 model per kind of journey. Every slide has speaker notes.
 
-- [Read the slides (PDF, 23 pages)](docs/presentation/MITOS-JourneyGen-introduction-2026-12.pdf)
-- [Download them for PowerPoint (PPTX)](docs/presentation/MITOS-JourneyGen-introduction-2026-12.pptx)
+- [Read the slides (PDF, 23 pages)](docs/presentation/MITOS-JourneyGen-introduction.pdf)
+- [Download them for PowerPoint (PPTX)](docs/presentation/MITOS-JourneyGen-introduction.pptx)
 
 The hosted app is at <https://mitos-journeygen.streamlit.app>. When it has
 not been used for a while it sleeps, and waking it takes about a minute.
@@ -141,10 +141,11 @@ them, and the words the tool uses.
   from the true episodes or from a method's journeys. It opens with the ten
   best trade-offs and then every recommendation, by numbered kind, each with
   its evidence, numbered effort and whether MITOS confirms it. Cells show
-  their whole content when pointed at (or under *Read in full*, by keyboard or touch), the full list can be sorted and
-  filtered by kind, and the thresholds can be adjusted. Kinds of
+  their whole content when pointed at, and *Read in full* under a row opens
+  it by keyboard or touch. The full list can be sorted and filtered by kind, and the thresholds can be adjusted. Kinds of
   recommendation, effort and life events each keep one colour throughout,
-  always beside their number or name.
+  always beside their number or name. Keyboard users reach the page content
+  with *Skip to main content*, and move between views with the arrow keys.
   Below it, the candidate pairs, common sequences, repeated requests, and a
   journey-level log to open in PM4Py-UCM.
 - **Score a method.** Upload a `journeys.csv` (`case_id`, `journey_id`) to score
@@ -161,9 +162,9 @@ them, and the words the tool uses.
 
 | | |
 |---|---|
-| ![A life event told as a story](docs/images/2026-12/app_scenario.png) | ![Generating 20,000 citizens, with progress and a Stop button](docs/images/2026-12/app_generate.png) |
+| ![A life event told as a story](docs/images/app_scenario.png) | ![Generating 20,000 citizens, with progress and a Stop button](docs/images/app_generate.png) |
 | **Scenarios.** *Death of a close relative*, read as a story. | **Generate.** A large run, with its estimate and progress. |
-| ![One citizen's service requests on a time axis](docs/images/2026-12/app_timeline.png) | ![Four methods scored against the ground truth](docs/images/2026-12/app_scores.png) |
+| ![One citizen's service requests on a time axis](docs/images/app_timeline.png) | ![Four methods scored against the ground truth](docs/images/app_scores.png) |
 | **Inspect.** One citizen, four overlapping episodes. | **Score a method.** Every method against the truth. |
 
 **Remarks on unrealistic values.** Where a value is set, and again before a
@@ -419,8 +420,8 @@ pip install pytest pytest-cov bandit
 python -m pytest tests -q
 ```
 
-About a hundred test cases (all passing; see
-[docs/test_results_2026-12.md](docs/test_results_2026-12.md), case by case): worked examples
+About 135 test cases (all passing; see
+[docs/test_results.md](docs/test_results.md), case by case): worked examples
 whose answers were computed by hand, the rules every generated log promises
 (durations within the MITOS bounds, counter steps in office hours, the retry
 limit, reuse only while a result is valid), each command line end to end, the
@@ -435,8 +436,8 @@ Three checks judge the tests themselves, described in
   first scan, and a review of what it cannot see, led to a downloader that
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
-- **Coverage.** About 92% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 22
+- **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 34
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a
@@ -621,7 +622,7 @@ out and states each finding as a recommendation:
 The numbers order the kinds by how much each typically changes for citizens,
 1 the most. That order is a judgement, not a measurement.
 
-![The ten best trade-offs on the default dataset, in the Bundles to integrate view](docs/images/2026-12/app_opportunities.png)
+![The ten best trade-offs on the default dataset, in the Bundles to integrate view](docs/images/app_opportunities.png)
 
 Each recommendation comes with its evidence in a sentence, the requests
 citizens would no longer make, the citizen-days between the two services today
@@ -702,7 +703,7 @@ kind under a root map with one stub per kind (in Python,
 `kind`, or a filter, works too. Use the XES rather than the CSV to keep both
 timestamps.
 
-![PM4Py-UCM, Model view: the journey log split by case:kind](docs/images/2026-12/pm4py_ucm_split_by_kind.png)
+![PM4Py-UCM, Model view: the journey log split by case:kind](docs/images/pm4py_ucm_split_by_kind.png)
 
 The model for *Getting a passport*, in BPMN notation, with the organisations as
 coloured boxes: MyPhoto and the solemn declaration (Digital Governance) before the
@@ -711,7 +712,7 @@ none is valid. Both pictures are from PM4Py-UCM 0.10.0rc6. The app of that
 version divides each kind into smaller maps; this one is the kind as a single
 map, as the Python call above gives it.
 
-![The passport journeys mined by PM4Py-UCM, in BPMN notation](docs/images/2026-12/pm4py_ucm_passport_bpmn.png)
+![The passport journeys mined by PM4Py-UCM, in BPMN notation](docs/images/pm4py_ucm_passport_bpmn.png)
 
 The same split works on the raw `events.csv`, set to `service`: one model per
 procedure, which describes each procedure but not which go together.

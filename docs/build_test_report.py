@@ -3,10 +3,9 @@ result, coverage by module, the security scan and the mutation check.
 
     pip install pytest pytest-cov bandit
     python docs/build_test_report.py
-    python docs/build_test_report.py --out docs/test_results_2026-12.md \
-        --mutation docs/mutation_results_2026-12.json    # keep the earlier report
+    python docs/build_test_report.py --out other.md --mutation other.json   # elsewhere
 
-The mutation check takes about fifteen minutes, so it is not run here: its
+The mutation check takes about half an hour, so it is not run here: its
 last results are read from docs/mutation_results.json, written by
 ``python tests/mutation_check.py --without-golden --json docs/mutation_results.json``.
 """

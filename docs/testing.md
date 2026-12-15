@@ -3,8 +3,7 @@
 This page explains what the tests are meant to guarantee, how they are
 organised, and how three complementary checks (security, coverage and
 mutation) are used to judge them. The latest results, test case by test case,
-are in [test_results_2026-12.md](test_results_2026-12.md) (those of release
-1.0.0 are in [test_results.md](test_results.md)).
+are in [test_results.md](test_results.md).
 
 ## What must hold
 
@@ -89,7 +88,8 @@ pytest-cov; `.coveragerc` leaves out the tests and the logo script:
 python -m pytest tests --cov --cov-report=term-missing
 ```
 
-Coverage rose from **81%** to about **92%** with this round of tests. CI fails
+Coverage rose from **81%** to about **92%** with that round of tests, and is
+about **93%** since release 1.0.1. CI fails
 below 85%. The least covered part is `app.py` (about 82%): Streamlit's test
 harness cannot drive the catalogue refresh, which is covered only through the
 functions it calls. The upload of a method's answer is driven through the
@@ -145,7 +145,7 @@ request:
 | Linux, Python 3.10 and 3.13; Windows, Python 3.12 | A command-line smoke run, then all tests with coverage (floor 85%). Windows matters: the golden test checks the same bytes on both systems. |
 | Security scan | bandit with `bandit.yaml`; any finding fails. |
 
-The mutation check is not in CI (about fifteen minutes); run it before a
+The mutation check is not in CI (about half an hour); run it before a
 release, or after changing a test.
 
 ## Running everything
