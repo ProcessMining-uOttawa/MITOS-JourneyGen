@@ -203,6 +203,22 @@ episode later reused.
 episodes of one citizen overlap far more often, and about 1 instance in 145 is
 shared.
 
+## Words used here
+
+| Word | Meaning, and the process mining term |
+|---|---|
+| Procedure, or service | One administrative procedure published in MITOS. It is the *process*. |
+| Step | One thing done in a procedure, as MITOS lists it. It is the *activity*; a performed step is an *event*, with a start and a completion. |
+| Step tree | How MITOS orders the steps of a procedure: a main line, and under some steps the alternatives that follow them. It is MITOS's own structure, not a process tree in the process mining sense. |
+| Service instance | One citizen using one procedure once. It is the *case* of `events.csv`. The citizen is an attribute of the case. |
+| Life event | Something that happens to a citizen and makes them start several procedures. |
+| Scenario | The recipe for one kind of life event: its procedures, their chances, order and delays. Scenarios describe a population; they are not one citizen's history. |
+| Episode | One life event of one citizen, with the service instances it caused. |
+| Background | Service instances that belong to no life event: unrelated one-off uses of popular services. |
+| Evidence | A procedure that another requires, according to MITOS. |
+| Journey | What a method believes is an episode. In `journey_log`, a journey is the case and a service is the activity. |
+| Ground truth | Which episode each instance belongs to, as the generator made it. See [Reading the ground truth](#reading-the-ground-truth). |
+
 ## What is written
 
 | File | Content |
@@ -214,7 +230,8 @@ shared.
 | `manifest.json` | Arguments, seed, counts and the date of the MITOS snapshot. |
 
 The default dataset is included in `out/`, so it can be used without running
-anything.
+anything. Its log is there twice: `events.csv`, and `events.xes.gz` with the
+same events for tools that read XES (made with `--format both --gzip`).
 
 `events.csv` carries no hint of the bundles. Keep the `truth_*` files away from
 the method under test and use them only to score it.
@@ -237,6 +254,11 @@ the method under test and use them only to score it.
 `activity_el` to the English ones.
 
 ### Reading the ground truth
+
+The truth is true **by construction**: it records what the generator did,
+given the scenarios and the population it was told to simulate. It is exact
+for the log it comes with, which is what makes a method checkable, and it says
+nothing about what real citizens do.
 
 In `truth_instances.csv`, `origin` is `scenario` or `background`. A scenario
 instance has an `episode_id`, and a `role`: `goal` for a procedure the scenario
@@ -297,6 +319,9 @@ Two properties are deliberate, because they are what makes the problem hard:
 `scenarios.json` defines eight: death of a close relative, birth of a child,
 getting married, retiring, losing a job, moving to another municipality,
 starting university, getting a passport. Each names real MITOS procedures by id.
+A label names the life event; what the log records is the administrative
+procedures that follow it (after a death: its declaration, the registration
+act, the certificates), never the event itself.
 
 **The procedures, their steps, their durations and their evidence links are
 MITOS's** (but for the one refusal step marked as synthetic, in step 4 above).
@@ -437,7 +462,7 @@ Three checks judge the tests themselves, described in
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
 - **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 34
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 35
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a

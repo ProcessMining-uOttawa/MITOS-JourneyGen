@@ -97,3 +97,19 @@ def test_case_ids_may_be_numbers():
     assert s["F1"] == 1.0 and s["whole"] == 1.0 and s["shared found"] == 1.0
     once = pd.DataFrame({"case_id": [10, 20, 30], "journey_id": [1, 1, 2]})
     assert score.score(truth, once, {20})["shared found"] == 0.0
+
+
+def test_shared_precision_is_the_share_of_flagged_instances_that_are_shared():
+    # c truly serves two episodes. A method flags an instance by putting it in two journeys.
+    truth = members({"E1": "abc", "E2": "cd"}, "episode")
+    exact = score.score(truth, members({"J1": "abc", "J2": "cd"}, "journey_id"), {"c"})
+    assert exact["shared found"] == 1.0 and exact["shared precision"] == 1.0
+    # a is flagged too, wrongly: c is still found, but only one flag in two is right
+    loose = score.score(truth, members({"J1": "abc", "J2": "cda"}, "journey_id"), {"c"})
+    assert loose["shared found"] == 1.0 and loose["shared precision"] == 0.5
+    # only a is flagged: nothing found, nothing right
+    wrong = score.score(truth, members({"J1": "abc", "J2": "da"}, "journey_id"), {"c"})
+    assert wrong["shared found"] == 0.0 and wrong["shared precision"] == 0.0
+    # nothing flagged: there is no flag to be right or wrong about
+    assert pd.isna(score.score(truth, members({"J1": "abc", "J2": "d"}, "journey_id"),
+                               {"c"})["shared precision"])

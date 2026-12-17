@@ -257,18 +257,26 @@ if problems and view != "Catalogue":
 GLOSSARY = """
 - **Citizen.** A made-up person. Nothing in a log is real.
 - **Procedure** (or service). One of the 4,416 administrative procedures published in MITOS,
-  such as *Issuance of a Greek passport*.
+  such as *Issuance of a Greek passport*. In process mining terms it is the *process*.
+- **Step.** One thing done in a procedure, as MITOS lists it: the *activity*. A step that
+  was performed is an *event*, with a start and a completion.
+- **Step tree.** How MITOS orders the steps of a procedure: a main line, and under some
+  steps the alternatives that follow them.
 - **Service instance.** One citizen using one procedure once. It is the *case* of the log;
-  its events are the steps of the procedure.
+  its events are the steps of the procedure. The citizen is an attribute of the case.
 - **Life event.** Something that happens to a citizen and makes them start several
-  procedures: a death in the family, a birth, a job loss.
+  procedures: a death in the family, a birth, a job loss. The log records the procedures
+  that follow, not the event itself.
 - **Scenario.** The recipe for one kind of life event: which procedures it starts, how
   likely each one is, in what order and after what wait.
 - **Episode.** One life event of one citizen, with all the service instances it caused.
-  Episodes are the ground truth.
+  Episodes are the ground truth: true by construction, because the generator made them
+  from the scenarios. They say nothing about what real citizens do.
 - **Evidence.** A procedure that another procedure requires, according to MITOS: a birth
   allowance needs a family-status certificate. Evidence is added to an episode by itself.
-- **Background.** Service instances that belong to no life event.
+- **Background.** Service instances that belong to no life event: a citizen's unrelated
+  one-off uses of popular services, at random times. In the default log they are more than
+  half of the instances, and an episode may reuse a certificate obtained that way.
 - **Journey.** What a method under test *believes* is an episode. Scoring compares journeys
   with episodes.
 """
@@ -485,6 +493,8 @@ def view_scenarios() -> None:
         st.markdown(f"Happens to **{who(scen)}**, about **{per_thousand(scen):.1f} times per "
                     "1,000 citizens a year** over the whole population. When it does, the "
                     "citizen starts these procedures:")
+        st.caption("The title names the life event. What the log records is the "
+                   "administrative procedures that follow it, never the event itself.")
         if scen["procedures"]:
             st.markdown(story(scen))
             need = evidence_of(scen)
@@ -697,9 +707,16 @@ def view_population() -> None:
                                              key=f"b:max:{ss.version}")
 
     st.subheader("Background use")
-    st.caption("Unrelated one-off uses of popular services. They are often the same services "
-               "that scenarios pull in as evidence, which is what makes the problem hard. "
-               "More background makes bundles harder to see; none makes the problem trivial.")
+    st.markdown("Besides life events, every citizen uses services for unrelated reasons: one "
+                "certificate here, one authorisation there. Each such use is one service "
+                "instance, of a service drawn from the list below, at a random time in the "
+                "window, and it belongs to no episode.")
+    st.caption("They are often the same services that scenarios pull in as evidence, which is "
+               "what makes the problem hard: nothing in the log tells a background certificate "
+               "from one requested for a life event, and an episode may reuse a certificate the "
+               "citizen obtained this way. More background makes bundles harder to see; none "
+               "makes the problem trivial. With the defaults, background use is more than half "
+               "of the instances.")
     show_remarks(remarks("background"))
     bg["rate_per_year"] = st.number_input("Uses per citizen and year", 0.0, 50.0,
                                           float(bg["rate_per_year"]), 0.1)
@@ -946,7 +963,8 @@ def view_inspect() -> None:
                    help="Instances that belong to more than one episode, or background uses "
                         "that an episode reused.")
     st.caption(f"{m['instances_by_origin']['scenario']:,} instances belong to episodes and "
-               f"{m['instances_by_origin']['background']:,} are background. Outcomes: "
+               f"{m['instances_by_origin']['background']:,} are background (unrelated one-off "
+               "uses, set under Population). Outcomes: "
                + ", ".join(f"{v:,} {k}" for k, v in m["outcomes"].items()) + ".")
 
     eps = eps.assign(span=eps.span_days.astype(float), scenario=eps.scenario.map(labels).fillna(
@@ -1029,7 +1047,8 @@ def view_score() -> None:
 
     st.markdown(
         "A **method** reads only the log and says which service instances belong together; "
-        "each group is a *journey*. Here its journeys are compared with the true episodes.")
+        "each group is a *journey*. Here its journeys are compared with the true episodes: true "
+        "by construction, since the generator made them from the scenarios.")
     with st.expander("How to read the scores"):
         st.markdown(
             "- **Precision.** Of the pairs of instances the method put in the same journey, "
@@ -1044,7 +1063,10 @@ def view_score() -> None:
             "background instances is not counted.\n"
             "- **Shared found.** Some instances truly belong to two episodes, because a "
             "certificate was reused. This is the share of them the method placed in two "
-            "journeys. A method that puts every instance in one journey scores 0.\n\n"
+            "journeys. A method that puts every instance in one journey scores 0.\n"
+            "- **Shared precision.** Of the instances the method placed in two journeys, the "
+            "share that truly belong to two episodes. A method can find the shared instances "
+            "by putting very many in two journeys; this says how often it is right.\n\n"
             "A **fixed gap** is the simplest method: a citizen's instances form one journey "
             "until they have been inactive for that many days. It is the baseline to beat.")
 
@@ -1179,7 +1201,7 @@ def view_score() -> None:
                             help=found_most)
     orders = {"F1": "F1", "Precision": "precision", "Recall": "recall",
               "Episodes whole": "whole", "Journeys clean": "clean",
-              "Shared found": "shared found"}
+              "Shared found": "shared found", "Shared precision": "shared precision"}
     c1, _ = st.columns([1, 3])
     table_ = table_.sort_values(orders[c1.selectbox("Sort by", list(orders))], ascending=False)
     score_table(table_)
@@ -1224,7 +1246,7 @@ def score_table(scores: pd.DataFrame) -> None:
 
     names = {"F1": "F1", "precision": "precision", "recall": "recall",
              "whole": "episodes whole", "clean": "journeys clean",
-             "shared found": "shared found"}
+             "shared found": "shared found", "shared precision": "shared precision"}
     best = {c: scores[c].max() for c in names}
 
     def family(label: str) -> str:
@@ -1234,9 +1256,9 @@ def score_table(scores: pd.DataFrame) -> None:
             return "#db2777"
         return "#7c3aed" if "register" in label else "#2563eb"
 
-    head = '<th style="width:26%">method</th>' + "".join(
+    head = '<th style="width:24%">method</th>' + "".join(
         f'<th title="{html.escape(h, quote=True)}">{html.escape(h)}</th>'
-        for h in names.values()) + '<th style="width:9%" title="in 2+ journeys">in 2+</th>'
+        for h in names.values()) + '<th style="width:7%" title="in 2+ journeys">in 2+</th>'
     body = []
     for label, row in scores.iterrows():
         cells = [f'<td title="{html.escape(label, quote=True)}"><span class="jg-pill" '
@@ -1245,6 +1267,7 @@ def score_table(scores: pd.DataFrame) -> None:
             v = row[c]
             if pd.isna(v):
                 why = ("no shared instance in this log" if c == "shared found"
+                       else "no instance is in two journeys" if c == "shared precision"
                        else "no journey touches an episode" if c == "clean"
                        else "not defined on this log")
                 cells.append(f'<td title="{why}"><span aria-label="{why}">&ndash;</span></td>')

@@ -104,7 +104,7 @@ anything. That is what the mutation check is for.
 **Method.** `tests/mutation_check.py` plants realistic bugs in the code, one
 at a time: an unescaped character in the XES, an expired certificate reused,
 a retry too many, a failed download accepted as a refresh, precision and
-recall swapped, and so on (34 in all, across the generator, the catalogue,
+recall swapped, and so on (35 in all, across the generator, the catalogue,
 the recommendations and the scoring). For each, it runs the tests (all but
 the slow app tests) and restores the file. A bug is *caught* when some test
 fails, and *survives* when every test still passes. Tools such as mutmut do
@@ -170,7 +170,8 @@ mutation results, and rewrites [test_results.md](test_results.md).
 - Prefer a small input whose answer you can work out by hand, and write that
   answer in the test, not one computed by the code under test.
 - For a generator change, add or adapt a rule in `test_generator_rules.py`,
-  then regenerate `out/` (`python generate.py --citizens 2000 --seed 1`).
+  then regenerate `out/` (`python generate.py --citizens 2000 --seed 1
+  --format both --gzip`: the dataset is kept as CSV and as XES).
 - When a test is meant to catch a bug, check that it does: break the code on
   purpose, or add the bug to `tests/mutation_check.py`.
 - Nothing may use the network; serve MITOS from memory as
