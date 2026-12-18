@@ -194,10 +194,22 @@ def steps_table(pid: str) -> None:
     st.caption(f"{MITOS} [{pid} on MITOS](https://id.mitos.gov.gr/{pid}) · "
                f"owner: {p['org_en'] or p['org'] or 'not given'} · "
                f"validity of the result: {p['validity'] or 'not given'}")
+    import diagram
     for label, steps in (("At the counter", p["steps"]), ("Digital", p["digital_steps"])):
         if not steps:
             continue
         st.markdown(f"**{label}**")
+        # The procedure as a model: the flow an instance follows through its steps.
+        # at its natural size, in a box that scrolls: stretched to the page a long
+        # procedure is unreadable
+        with st.container(height=min(520, 150 + 95 * len(steps)), border=True):
+            st.graphviz_chart(diagram.dot(steps, cat.en, "TB"), width="content")
+        st.caption("The flow of the procedure, in BPMN notation: a box is a step, with who "
+                   "performs it; a diamond is a choice between alternatives; a red box is an "
+                   "alternative that makes the request unsuccessful. An instance in the log "
+                   "is one path from the green circle to the red one. MITOS draws its own "
+                   f"diagram, with the documents each step needs: [open it on MITOS]"
+                   f"({diagram.mitos_bpmn_url(pid, label == 'Digital')}).")
         st.dataframe(pd.DataFrame([{
             "step": s["n"], "name": cat.en(s["title"]), "who": cat.en(s["role"]),
             "how": cat.en(s["how"]), "shortest": s["min"] or "", "longest": s["max"] or "",

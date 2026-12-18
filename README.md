@@ -158,7 +158,14 @@ them, and the words the tool uses.
   added. The view says how many shared instances the log has and warns when
   they are too few to judge *shared found*.
 - **Catalogue.** The date of the MITOS snapshot, what the last refresh changed,
-  and a refresh on demand.
+  and a refresh on demand. *Look up a procedure* shows any procedure as a
+  process model: its steps as a diagram in BPMN notation (a task per step, a
+  gateway where there is a choice, failure branches in red), then as a table.
+  The Scenarios view shows the same for the procedures of a life event. The
+  diagram is the flow the generator follows; a link opens the diagram MITOS
+  draws itself, with the documents each step needs.
+
+![The certificate of family status as a process model, in the Catalogue view](docs/images/app_procedure_diagram.png)
 
 | | |
 |---|---|

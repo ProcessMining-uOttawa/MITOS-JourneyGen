@@ -278,3 +278,15 @@ def test_an_upload_named_like_a_partition_reaches_the_bundles_view():
     assert "uploaded: my_partition.csv" in options
     assert "register only, overlapping" in options
     assert "register only, partition" not in options       # built-in partitions stay out
+
+
+def test_looking_up_a_procedure_shows_it_as_a_diagram():
+    at = go(start(), "Catalogue")
+    next(t for t in at.text_input if t.label == "Search the MITOS procedures").set_value(
+        "144400").run()
+    assert not at.exception, at.exception
+    charts = at.get("graphviz_chart")
+    assert len(charts) == 1                       # the passport has counter steps only
+    spec = charts[0].proto.spec
+    assert spec.startswith("digraph") and "Passport" in spec
+    assert any("mitos.gov.gr/bpmn/?pid=144400&type=manual" in c.value for c in at.caption)
