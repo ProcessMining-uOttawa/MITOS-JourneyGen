@@ -278,3 +278,27 @@ def test_an_upload_named_like_a_partition_reaches_the_bundles_view():
     assert "uploaded: my_partition.csv" in options
     assert "register only, overlapping" in options
     assert "register only, partition" not in options       # built-in partitions stay out
+
+
+def inspect_charts(at):
+    import json
+    # the element's name differs between versions of Streamlit
+    found = list(at.get("vega_lite_chart")) or list(at.get("arrow_vega_lite_chart"))
+    return [json.loads(c.proto.spec) for c in found]
+
+
+def test_inspect_draws_durations_as_boxes_and_the_timeline_by_episode():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(300).run()
+    button(at, "Generate").click().run()
+    go(at, "Inspect")
+    specs = [str(s) for s in inspect_charts(at)]
+    assert any("'q1'" in s and "'q3'" in s and "'median'" in s for s in specs)     # the boxes
+    assert any("'lane'" in s for s in specs) and not any("'service'" in s and "'lane'" not in s
+                                                         and "shown_end" in s for s in specs)
+    assert any("middle half" in c.value for c in at.caption)
+    rows = next(r for r in at.radio if r.label == "Rows of the timeline")
+    assert rows.value == "One per episode"
+    rows.set_value("One per service").run()
+    assert not at.exception, at.exception
+    assert any("shown_end" in s and "'lane'" not in s for s in map(str, inspect_charts(at)))

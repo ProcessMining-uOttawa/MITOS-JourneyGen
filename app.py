@@ -931,6 +931,7 @@ def view_inspect() -> None:
     st.header(f"{ICONS['Inspect']} Inspect")
     if not need_result():
         return
+    import charts
     r = ss.result
     m, inst, eps = r["manifest"], r["inst"], r["eps"]
     labels = {s["id"]: s["label"] for s in cfg["scenarios"]}
@@ -966,21 +967,31 @@ def view_inspect() -> None:
             tooltip=["scenario", "episodes"]), width="stretch")
     with c2:
         st.subheader("How long an episode lasts")
-        box = eps.groupby("scenario").span.quantile([0.1, 0.5, 0.9]).unstack().reset_index()
-        box.columns = ["scenario", "p10", "median", "p90"]
+        # A box plot per scenario, from figures worked out here: the chart is
+        # sent five numbers per scenario, however many episodes there are.
+        box = charts.box_stats(eps, "scenario", "span").round(1)
+        ink = "white" if dark() else "black"
         base = alt.Chart(box).encode(y=alt.Y("scenario:N", sort=alt.SortField("median"),
                                              title=None))
+        tip = [alt.Tooltip("scenario", title="life event"),
+               alt.Tooltip("n", title="episodes"), alt.Tooltip("low", title="shortest shown"),
+               alt.Tooltip("q1", title="a quarter are shorter than"), "median",
+               alt.Tooltip("q3", title="a quarter are longer than"),
+               alt.Tooltip("high", title="longest shown"),
+               alt.Tooltip("beyond", title="episodes beyond the whiskers")]
         st.altair_chart(
-            base.mark_rule(strokeWidth=5, opacity=0.75).encode(
-                x=alt.X("p10:Q", title="Days from first start to last end (10% to 90%, "
-                                       "dot = median)"), x2="p90:Q",
+            base.mark_rule(color=ink, opacity=0.7).encode(
+                x=alt.X("low:Q", title="Days from first start to last end"), x2="high:Q")
+            + base.mark_bar(height=14).encode(
+                x="q1:Q", x2="q3:Q", tooltip=tip,
                 color=alt.Color("scenario:N", scale=life_scale, legend=None))
-            + base.mark_point(filled=True, size=70,
-                              color="white" if dark() else "black").encode(
-                x="median:Q", tooltip=["scenario", "p10", "median", "p90"]),
+            + base.mark_tick(thickness=3, size=18, color=ink).encode(x="median:Q", tooltip=tip),
             width="stretch")
-        st.caption("No single time window fits every scenario. Each life event keeps "
-                   "its colour across these charts and the tables of *Bundles to integrate*.")
+        st.caption("A box holds the middle half of the episodes of a life event and its mark "
+                   "is the median; the line runs to the shortest and longest episodes that "
+                   "are not far outliers. No single time window fits every scenario. Each "
+                   "life event keeps its colour across these charts and the tables of "
+                   "*Bundles to integrate*.")
 
     st.subheader("One citizen's timeline")
     per = inst[inst.episode_id != ""].groupby("citizen_id").episode_id.nunique()
@@ -988,8 +999,13 @@ def view_inspect() -> None:
     if not order:
         st.caption("No citizen has an episode in this log.")
         return
-    who = st.selectbox("Citizen", order, format_func=lambda c: f"{c}: {per[c]} episodes, "
+    c1, c2 = st.columns([3, 2])
+    who = c1.selectbox("Citizen", order, format_func=lambda c: f"{c}: {per[c]} episodes, "
                        f"{(inst.citizen_id == c).sum()} instances")
+    by_episode = c2.radio("Rows of the timeline", ["One per episode", "One per service"],
+                          horizontal=True,
+                          help="One per episode is compact and shows which episodes overlap; "
+                               "one per service names every service.") == "One per episode"
     mine = inst[inst.citizen_id == who].copy()
     mine["start"], mine["end"] = pd.to_datetime(mine.start), pd.to_datetime(mine.end)
     # an instance of a few minutes would be invisible on a scale of months
@@ -1000,19 +1016,37 @@ def view_inspect() -> None:
                           for e in mine.episode_id]
     mine["also in"] = mine.shared_with
     mine["shared"] = (mine.shared_with != "").map({True: "shared", False: "not shared"})
+    outline = alt.Stroke("shared:N", legend=None,
+                         scale=alt.Scale(domain=["shared", "not shared"],
+                                         range=["white" if dark() else "black", "transparent"]))
+    tip = ["case_id", "service", "start", "end", "role", "outcome", "belongs to", "also in"]
+    if by_episode:
+        # A lane per episode: a few rows whatever the number of services, and an
+        # instance that two episodes share is drawn in both lanes.
+        rows = charts.timeline_lanes(mine, scen_of)
+        chart = alt.Chart(rows).mark_bar(height=18).encode(
+            x=alt.X("start:T", title=None), x2="shown_end:T",
+            # episodes in the order they begin; a reused instance does not move a lane up
+            y=alt.Y("lane:N", sort=list(dict.fromkeys(
+                rows.sort_values(["reused", "start"]).lane)),
+                    title=None, axis=alt.Axis(labelLimit=330, labelOverlap=False)),
+            color=alt.Color("belongs to:N", legend=None),
+            stroke=outline, strokeWidth=alt.value(2),
+            tooltip=tip + [alt.Tooltip("reused", title="in this lane")]).properties(
+                height=alt.Step(30))
+        st.altair_chart(chart, width="stretch")
+        st.caption("Each bar is one service instance, in the row of the true episode it "
+                   "belongs to; point at a bar for its service. An outlined bar was reused: it "
+                   "is drawn again, in its own colour, in the row of the episode that reused "
+                   "it. A method sees none of the rows: finding them is the task.")
+        return
     chart = alt.Chart(mine).mark_bar(height=14).encode(
         x=alt.X("start:T", title=None), x2="shown_end:T",
         y=alt.Y("service:N", sort=alt.SortField("start"), title=None,
                 axis=alt.Axis(labelLimit=330, labelOverlap=False)),
         color=alt.Color("belongs to:N", legend=alt.Legend(orient="bottom", columns=2,
                                                           labelLimit=400)),
-        stroke=alt.Stroke("shared:N", scale=alt.Scale(domain=["shared", "not shared"],
-                                                      range=["white" if dark() else "black",
-                                                             "transparent"]),
-                          legend=None),
-        strokeWidth=alt.value(2),
-        tooltip=["case_id", "service", "start", "end", "role", "outcome", "belongs to",
-                 "also in"]).properties(height=alt.Step(22))
+        stroke=outline, strokeWidth=alt.value(2), tooltip=tip).properties(height=alt.Step(22))
     st.altair_chart(chart, width="stretch")
     st.caption("Each bar is one service instance, coloured by the true episode it belongs to. "
                "An outline marks an instance that another episode reused. A method sees "
