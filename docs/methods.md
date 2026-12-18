@@ -36,7 +36,7 @@ episodes. Overlapping variants where a method has one.
 | Fixed gap, 90 days | 55% | 92% | 69% | 92% | 52% | 0% | – | under 1 s |
 | Pair mixture | 85% | 94% | 89% | 84% | 80% | 0% | 0% | 7 s |
 | Hawkes process | 94% | 84% | 89% | 83% | 94% | 0% | 0% | 1 s |
-| Latent life events | 93% | 79% | 85% | 76% | 91% | 0% | 0% | 8 s per start |
+| Latent life events | 93% | 79% | 85% | 75% | 91% | 0% | 0% | 8 s per start |
 | Register only | 94% | 31% | 46% | 41% | 96% | 42% | 3% | under 1 s |
 | Pair mixture + register | 84% | 96% | 90% | 89% | 77% | 50% | 2% | 7 s |
 | Hawkes process + register | 93% | 90% | 92% | 89% | 89% | 62% | 4% | 1 s |

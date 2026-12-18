@@ -290,3 +290,17 @@ def test_the_score_table_headings_may_wrap_and_are_given_in_full():
     for heading in ("episodes whole", "journeys clean", "shared found", "shared precision",
                     "in 2+ journeys"):
         assert f">{heading}</th>" in table, heading
+
+
+def test_a_log_without_any_shared_instance_is_still_scored():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(10).run()
+    button(at, "Generate").click().run()
+    assert (at.session_state["result"]["inst"].shared_with == "").all()   # nothing is shared
+    go(at, "Score a method")
+    button(at, "Register only").click().run()
+    assert not at.exception, at.exception
+    card = next(m for m in at.metric if m.label == "Most shared instances found")
+    assert "nan" not in card.value.lower() and card.value == "none to find"
+    assert any("Method scores" in h.body and "register only, overlapping" in h.body
+               for h in at.get("html"))                   # the table is drawn all the same

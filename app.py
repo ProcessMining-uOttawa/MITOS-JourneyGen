@@ -274,9 +274,10 @@ GLOSSARY = """
   from the scenarios. They say nothing about what real citizens do.
 - **Evidence.** A procedure that another procedure requires, according to MITOS: a birth
   allowance needs a family-status certificate. Evidence is added to an episode by itself.
-- **Background.** Service instances that belong to no life event: a citizen's unrelated
-  one-off uses of popular services, at random times. In the default log they are more than
-  half of the instances, and an episode may reuse a certificate obtained that way.
+- **Background.** Service instances generated independently of any life event: a citizen's
+  unrelated one-off uses of popular services, at random times. In the default log they are
+  more than half of the instances. An episode may reuse a certificate obtained that way;
+  the ground truth then assigns that instance to the episode as well.
 - **Journey.** What a method under test *believes* is an episode. Scoring compares journeys
   with episodes.
 """
@@ -710,11 +711,12 @@ def view_population() -> None:
     st.markdown("Besides life events, every citizen uses services for unrelated reasons: one "
                 "certificate here, one authorisation there. Each such use is one service "
                 "instance, of a service drawn from the list below, at a random time in the "
-                "window, and it belongs to no episode.")
+                "window, independently of any life event.")
     st.caption("They are often the same services that scenarios pull in as evidence, which is "
                "what makes the problem hard: nothing in the log tells a background certificate "
-               "from one requested for a life event, and an episode may reuse a certificate the "
-               "citizen obtained this way. More background makes bundles harder to see; none "
+               "from one requested for a life event. An episode may also reuse a certificate "
+               "the citizen obtained this way; the ground truth then assigns that instance to "
+               "the episode as well. More background makes bundles harder to see; none "
                "makes the problem trivial. With the defaults, background use is more than half "
                "of the instances.")
     show_remarks(remarks("background"))
@@ -1194,11 +1196,15 @@ def view_score() -> None:
             cards[2].metric("Your method", f"{mine.F1.max():.1f}%",
                             f"{mine.F1.max() - baseline:+.1f} points on the baseline",
                             border=True, help=mine.F1.idxmax())
-        else:
+        elif others["shared found"].notna().any():
             found_most = others["shared found"].idxmax()
             cards[2].metric("Most shared instances found",
                             f"{others['shared found'].max():.1f}%", border=True,
                             help=found_most)
+        else:      # a small log may hold no shared instance: there is no best to name
+            cards[2].metric("Most shared instances found", "none to find", border=True,
+                            help="No instance of this log belongs to two episodes, so "
+                                 "*shared found* is not defined. Generate a larger log.")
     orders = {"F1": "F1", "Precision": "precision", "Recall": "recall",
               "Episodes whole": "whole", "Journeys clean": "clean",
               "Shared found": "shared found", "Shared precision": "shared precision"}

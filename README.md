@@ -214,7 +214,7 @@ shared.
 | Life event | Something that happens to a citizen and makes them start several procedures. |
 | Scenario | The recipe for one kind of life event: its procedures, their chances, order and delays. Scenarios describe a population; they are not one citizen's history. |
 | Episode | One life event of one citizen, with the service instances it caused. |
-| Background | Service instances that belong to no life event: unrelated one-off uses of popular services. |
+| Background | Service instances generated independently of any life event: unrelated one-off uses of popular services. An episode can reuse one; the ground truth then assigns it to that episode as well. |
 | Evidence | A procedure that another requires, according to MITOS. |
 | Journey | What a method believes is an episode. In `journey_log`, a journey is the case and a service is the activity. |
 | Ground truth | Which episode each instance belongs to, as the generator made it. See [Reading the ground truth](#reading-the-ground-truth). |
@@ -537,7 +537,7 @@ other two.
 | Mixture, partition | 78% | 98% | 87% | 94% | 81% |
 | Hawkes, overlapping | 94% | 84% | 89% | 83% | 94% |
 | Hawkes, partition | 94% | 82% | 88% | 83% | 94% |
-| Latent, overlapping | 93% | 79% | 85% | 76% | 91% |
+| Latent, overlapping | 93% | 79% | 85% | 75% | 91% |
 | Latent, partition | 93% | 77% | 84% | 75% | 91% |
 | Best fixed gap (30 days) | 74% | 74% | 74% | 79% | 73% |
 
