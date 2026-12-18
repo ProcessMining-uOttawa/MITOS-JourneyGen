@@ -113,3 +113,20 @@ def test_shared_precision_is_the_share_of_flagged_instances_that_are_shared():
     # nothing flagged: there is no flag to be right or wrong about
     assert pd.isna(score.score(truth, members({"J1": "abc", "J2": "d"}, "journey_id"),
                                {"c"})["shared precision"])
+
+
+def test_a_background_request_reused_by_one_episode_is_a_shared_instance():
+    # S1 was requested for no life event; episode E1 later reused it. It belongs
+    # to one episode only, and it is shared all the same.
+    inst = pd.DataFrame({"case_id": ["S1", "S2", "S3"], "episode_id": ["", "E1", "E1"],
+                         "shared_with": ["E1", "", ""]})
+    truth, shared = score.truth_groups(inst)
+    assert shared == {"S1"}
+    assert sorted(truth[truth.episode == "E1"].case_id) == ["S1", "S2", "S3"]
+    # a method that keeps S1 on its own and also puts it with the episode finds it
+    twice = pd.DataFrame({"case_id": ["S1", "S1", "S2", "S3"],
+                          "journey_id": ["alone", "J", "J", "J"]})
+    s = score.score(truth, twice, shared)
+    assert s["shared found"] == 1.0 and s["shared precision"] == 1.0
+    once = pd.DataFrame({"case_id": ["S1", "S2", "S3"], "journey_id": ["J", "J", "J"]})
+    assert score.score(truth, once, shared)["shared found"] == 0.0

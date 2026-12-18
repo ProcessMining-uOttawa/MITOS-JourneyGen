@@ -1063,12 +1063,15 @@ def view_score() -> None:
             "- **Journeys clean.** Journeys that hold nothing from outside one episode, among "
             "those that hold at least one instance of an episode. A journey made only of "
             "background instances is not counted.\n"
-            "- **Shared found.** Some instances truly belong to two episodes, because a "
-            "certificate was reused. This is the share of them the method placed in two "
-            "journeys. A method that puts every instance in one journey scores 0.\n"
+            "- **Shared found.** Some instances are truly shared, because a certificate was "
+            "reused: an instance of one episode that another episode reused, or a background "
+            "request that an episode reused, even a single one. This is the share of them the "
+            "method placed in two journeys. A method that puts every instance in one journey "
+            "scores 0.\n"
             "- **Shared precision.** Of the instances the method placed in two journeys, the "
-            "share that truly belong to two episodes. A method can find the shared instances "
-            "by putting very many in two journeys; this says how often it is right.\n\n"
+            "share that are truly shared in that sense, reused background requests included. "
+            "A method can find the shared instances by putting very many in two journeys; "
+            "this says how often it is right.\n\n"
             "A **fixed gap** is the simplest method: a citizen's instances form one journey "
             "until they have been inactive for that many days. It is the baseline to beat.")
 
@@ -1203,8 +1206,10 @@ def view_score() -> None:
                             help=found_most)
         else:      # a small log may hold no shared instance: there is no best to name
             cards[2].metric("Most shared instances found", "none to find", border=True,
-                            help="No instance of this log belongs to two episodes, so "
-                                 "*shared found* is not defined. Generate a larger log.")
+                            help="No instance of this log was reused: none belongs to two "
+                                 "episodes and no background request was reused by an "
+                                 "episode. So *shared found* is not defined. Generate a "
+                                 "larger log.")
     orders = {"F1": "F1", "Precision": "precision", "Recall": "recall",
               "Episodes whole": "whole", "Journeys clean": "clean",
               "Shared found": "shared found", "Shared precision": "shared precision"}

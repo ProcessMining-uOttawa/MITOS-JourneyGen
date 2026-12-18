@@ -304,3 +304,17 @@ def test_a_log_without_any_shared_instance_is_still_scored():
     assert "nan" not in card.value.lower() and card.value == "none to find"
     assert any("Method scores" in h.body and "register only, overlapping" in h.body
                for h in at.get("html"))                   # the table is drawn all the same
+
+
+def test_the_score_view_defines_shared_instances_as_the_scorer_does():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(10).run()
+    button(at, "Generate").click().run()
+    go(at, "Score a method")
+    text = " ".join(m.value for m in at.markdown)
+    for name in ("Shared found.", "Shared precision."):
+        definition = text[text.index(name):].split("\n- ")[0]
+        assert "background" in definition, name          # a reused background request counts
+    button(at, "Register only").click().run()
+    card = next(m for m in at.metric if m.label == "Most shared instances found")
+    assert "background" in card.help

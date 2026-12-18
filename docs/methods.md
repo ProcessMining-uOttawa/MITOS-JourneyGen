@@ -21,7 +21,9 @@ to give a new method something to be measured against.
 | Register only | log and MITOS | nothing | yes | partly | no |
 | Any method + register | log and MITOS | as the method | yes | yes | as the method |
 
-"Shared instances" are instances that truly belong to two episodes, because a
+"Shared instances" are instances that were truly reused: an instance of one
+episode that another episode reused, or a background request that an episode
+reused (even a single episode). They exist because a
 citizen reused a certificate they already held.
 
 ## Scores on the default dataset
