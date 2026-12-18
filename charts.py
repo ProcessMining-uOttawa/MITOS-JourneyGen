@@ -39,6 +39,9 @@ def timeline_lanes(instances: pd.DataFrame, scenario_of: dict) -> pd.DataFrame:
     def lane(episode: str) -> str:
         return f"{episode}: {scenario_of.get(episode, '')}" if episode else "background"
 
+    # an empty field read from a CSV is a missing value, not an episode called "nan"
+    instances = instances.assign(episode_id=instances.episode_id.fillna("").astype(str),
+                                 shared_with=instances.shared_with.fillna("").astype(str))
     own = instances.assign(lane=[lane(e) for e in instances.episode_id],
                            reused="requested here")
     again = [row.to_dict() | {"lane": lane(e), "reused": "reused here"}
@@ -47,3 +50,48 @@ def timeline_lanes(instances: pd.DataFrame, scenario_of: dict) -> pd.DataFrame:
     if not again:
         return own.reset_index(drop=True)
     return pd.concat([own, pd.DataFrame(again)], ignore_index=True)
+
+
+def stack(rows: pd.DataFrame, reach: pd.Timedelta) -> pd.DataFrame:
+    """``rows`` with a ``slot`` for each: the line it is drawn on inside its
+    ``lane``, so that no two requests are drawn on top of each other.
+
+    Two requests of a lane share a line when the second starts after the
+    first has ended and at least ``reach`` after it started. ``reach`` is
+    the shortest distance at which two marks can still be told apart on the
+    chart; nothing is widened, a short request stays short. Each request
+    takes the lowest line that is free.
+    """
+    out = rows.copy()
+    out["slot"] = 0
+    for _, group in out.sort_values("start").groupby("lane", sort=False):
+        busy: list = []                       # for each line, until when it is taken
+        for index, row in group.iterrows():
+            until = max(row["end"], row["start"] + reach)
+            slot = next((k for k, taken in enumerate(busy) if taken <= row["start"]), len(busy))
+            if slot == len(busy):
+                busy.append(until)
+            else:
+                busy[slot] = until
+            out.at[index, "slot"] = slot
+    return out
+
+
+def place(rows: pd.DataFrame, lanes: list, room: float = 0.8) -> pd.DataFrame:
+    """Where each stacked request is drawn: ``top`` and ``bottom`` on an axis
+    where lane number ``i`` of ``lanes`` is centred on ``i`` and one unit
+    high, and ``mid`` between them.
+
+    Every line has the same thickness, that of the lane with the most lines,
+    which share ``room`` of the lane's height; the lines of a lane are
+    centred in it.
+    """
+    out = rows.copy()
+    if out.empty:
+        return out.assign(mid=[], top=[], bottom=[])
+    number = out.lane.map({lane: i for i, lane in enumerate(lanes)})
+    lines = out.groupby("lane").slot.transform("max") + 1
+    thick = room / (out.slot.max() + 1)
+    out["mid"] = number + (out.slot - (lines - 1) / 2) * thick
+    out["top"], out["bottom"] = out.mid - 0.42 * thick, out.mid + 0.42 * thick
+    return out

@@ -294,11 +294,26 @@ def test_inspect_draws_durations_as_boxes_and_the_timeline_by_episode():
     go(at, "Inspect")
     specs = [str(s) for s in inspect_charts(at)]
     assert any("'q1'" in s and "'q3'" in s and "'median'" in s for s in specs)     # the boxes
-    assert any("'lane'" in s for s in specs) and not any("'service'" in s and "'lane'" not in s
+    assert any("'top'" in s for s in specs) and not any("'service'" in s and "'top'" not in s
                                                          and "shown_end" in s for s in specs)
     assert any("middle half" in c.value for c in at.caption)
     rows = next(r for r in at.radio if r.label == "Rows of the timeline")
     assert rows.value == "One per episode"
     rows.set_value("One per service").run()
     assert not at.exception, at.exception
-    assert any("shown_end" in s and "'lane'" not in s for s in map(str, inspect_charts(at)))
+    assert any("shown_end" in s and "'top'" not in s for s in map(str, inspect_charts(at)))
+
+
+def test_the_timeline_by_episode_shows_real_intervals_life_events_and_reuse():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(300).run()
+    button(at, "Generate").click().run()
+    go(at, "Inspect")
+    lanes = next(str(s) for s in inspect_charts(at) if "'top'" in str(s))
+    assert "shown_end" not in lanes                 # no bar is widened in this view
+    assert "'top'" in lanes and "'bottom'" in lanes  # colliding requests are stacked
+    assert "life event" in lanes                    # each episode's life event is marked
+    assert "%H:%M:%S" in lanes                      # times to the second in the tooltip
+    assert any("time of the reuse is not recorded" in c.value for c in at.caption)
+    rows = next(r for r in at.radio if r.label == "Rows of the timeline")
+    assert "overlap" not in rows.help

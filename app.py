@@ -1004,13 +1004,13 @@ def view_inspect() -> None:
                        f"{(inst.citizen_id == c).sum()} instances")
     by_episode = c2.radio("Rows of the timeline", ["One per episode", "One per service"],
                           horizontal=True,
-                          help="One per episode is compact and shows which episodes overlap; "
-                               "one per service names every service.") == "One per episode"
+                          help="One per episode is compact and shows which episode every "
+                               "request belongs to; one per service names every service."
+                          ) == "One per episode"
     mine = inst[inst.citizen_id == who].copy()
     mine["start"], mine["end"] = pd.to_datetime(mine.start), pd.to_datetime(mine.end)
-    # an instance of a few minutes would be invisible on a scale of months
+    # an instance of a few minutes is narrower than a pixel on a scale of months
     width = max((mine.end.max() - mine.start.min()) / 150, pd.Timedelta(hours=6))
-    mine["shown_end"] = mine[["end"]].assign(m=mine.start + width).max(axis=1)
     scen_of = dict(zip(eps.episode_id, eps.scenario))
     mine["belongs to"] = [f"{e}: {scen_of.get(e, '')}" if e else "background"
                           for e in mine.episode_id]
@@ -1023,23 +1023,60 @@ def view_inspect() -> None:
     if by_episode:
         # A lane per episode: a few rows whatever the number of services, and an
         # instance that two episodes share is drawn in both lanes.
-        rows = charts.timeline_lanes(mine, scen_of)
-        chart = alt.Chart(rows).mark_bar(height=18).encode(
-            x=alt.X("start:T", title=None), x2="shown_end:T",
-            # episodes in the order they begin; a reused instance does not move a lane up
-            y=alt.Y("lane:N", sort=list(dict.fromkeys(
-                rows.sort_values(["reused", "start"]).lane)),
-                    title=None, axis=alt.Axis(labelLimit=330, labelOverlap=False)),
+        # Every request keeps its real interval, with a tick at its start so
+        # that one of a few minutes still shows; requests that would be drawn
+        # on top of each other go on separate lines of the lane.
+        rows = charts.stack(charts.timeline_lanes(mine, scen_of), width)
+        # episodes in the order they begin; a reused instance does not move a lane up
+        lanes = list(dict.fromkeys(rows.sort_values(["reused", "start"]).lane))
+        rows = charts.place(rows, lanes)
+        lines = int(rows.slot.max()) + 1
+        second = "%Y-%m-%d %H:%M:%S"
+        ink = "white" if dark() else "black"
+        # lane i is centred on i; the axis shows the lanes' names at those numbers
+        where = alt.Scale(domain=[len(lanes) - 0.5, -0.5], nice=False, zero=False)
+        named = alt.Axis(values=list(range(len(lanes))), labelLimit=330, grid=False,
+                         ticks=False, domain=False, title=None,
+                         labelExpr=json.dumps(lanes) + "[datum.value]")
+        base = alt.Chart(rows).encode(
             color=alt.Color("belongs to:N", legend=None),
-            stroke=outline, strokeWidth=alt.value(2),
-            tooltip=tip + [alt.Tooltip("reused", title="in this lane")]).properties(
-                height=alt.Step(30))
+            opacity=alt.Opacity("reused:N", legend=None,
+                                scale=alt.Scale(domain=["requested here", "reused here"],
+                                                range=[1.0, 0.4])),
+            tooltip=["case_id", "service",
+                     alt.Tooltip("start:T", title="start", format=second),
+                     alt.Tooltip("end:T", title="end", format=second),
+                     "role", "outcome", "belongs to", "also in",
+                     alt.Tooltip("reused", title="in this row")])
+        mine_eps = eps[eps.citizen_id == who]
+        events = pd.DataFrame({
+            "lane": [f"{e}: {scen_of.get(e, '')}" for e in mine_eps.episode_id],
+            "when": pd.to_datetime(mine_eps.life_event).to_numpy(),
+            "what": [str(s) for s in mine_eps.scenario]})
+        events = events.assign(at=[lanes.index(lane) if lane in lanes else None
+                                   for lane in events.lane]).dropna(subset=["at"])
+        chart = alt.layer(
+            base.mark_rect().encode(x=alt.X("start:T", title=None), x2="end:T",
+                                    y=alt.Y("top:Q", scale=where, axis=named), y2="bottom:Q",
+                                    stroke=outline, strokeWidth=alt.value(2)),
+            base.mark_rule(strokeWidth=3).encode(x="start:T", y=alt.Y("top:Q", scale=where),
+                                                 y2="bottom:Q"),
+            alt.Chart(events).mark_point(shape="diamond", size=110, filled=True, color=ink,
+                                         opacity=0.9).encode(
+                x="when:T", y=alt.Y("at:Q", scale=where),
+                tooltip=[alt.Tooltip("what", title="life event"),
+                         alt.Tooltip("when:T", title="date", format=second)]),
+        ).properties(height=len(lanes) * min(max(30, 12 * lines + 8), 110))
         st.altair_chart(chart, width="stretch")
-        st.caption("Each bar is one service instance, in the row of the true episode it "
-                   "belongs to; point at a bar for its service. An outlined bar was reused: it "
-                   "is drawn again, in its own colour, in the row of the episode that reused "
-                   "it. A method sees none of the rows: finding them is the task.")
+        st.caption("Each mark is one service request, at its real times, in the row of the "
+                   "true episode it belongs to; point at it for its service. A diamond is the "
+                   "date of the life event. An outlined request was reused by another "
+                   "episode: it is drawn again, paler, in that episode's row, at the time it "
+                   "was first made, because the time of the reuse is not recorded. Requests "
+                   "close in time are stacked. A method sees none of the rows: finding them "
+                   "is the task.")
         return
+    mine["shown_end"] = mine[["end"]].assign(m=mine.start + width).max(axis=1)
     chart = alt.Chart(mine).mark_bar(height=14).encode(
         x=alt.X("start:T", title=None), x2="shown_end:T",
         y=alt.Y("service:N", sort=alt.SortField("start"), title=None,
