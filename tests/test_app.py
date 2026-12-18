@@ -278,3 +278,15 @@ def test_an_upload_named_like_a_partition_reaches_the_bundles_view():
     assert "uploaded: my_partition.csv" in options
     assert "register only, overlapping" in options
     assert "register only, partition" not in options       # built-in partitions stay out
+
+
+def test_the_score_table_headings_may_wrap_and_are_given_in_full():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(100).run()
+    button(at, "Generate").click().run()
+    go(at, "Score a method")
+    table = next(h.body for h in at.get("html") if "Method scores" in h.body)
+    assert "jg-scores" in table and ".jg-scores th{white-space:normal" in table
+    for heading in ("episodes whole", "journeys clean", "shared found", "shared precision",
+                    "in 2+ journeys"):
+        assert f">{heading}</th>" in table, heading

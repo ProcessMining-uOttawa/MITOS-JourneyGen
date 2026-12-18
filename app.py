@@ -1258,7 +1258,7 @@ def score_table(scores: pd.DataFrame) -> None:
 
     head = '<th style="width:24%">method</th>' + "".join(
         f'<th title="{html.escape(h, quote=True)}">{html.escape(h)}</th>'
-        for h in names.values()) + '<th style="width:7%" title="in 2+ journeys">in 2+</th>'
+        for h in names.values()) + '<th style="width:8%" title="in 2+ journeys">in 2+ journeys</th>'
     body = []
     for label, row in scores.iterrows():
         cells = [f'<td title="{html.escape(label, quote=True)}"><span class="jg-pill" '
@@ -1294,8 +1294,11 @@ def score_table(scores: pd.DataFrame) -> None:
         'background:color-mix(in srgb,var(--c) 16%,transparent)}'
         '.jg-score{display:flex;align-items:center;gap:6px}'
         '.jg-bar{flex:1;height:6px;border-radius:3px;background:rgba(128,128,128,0.2)}'
-        '.jg-bar span{display:block;height:100%;border-radius:3px}</style>'
-        f'<table class="jg-table" aria-label="Method scores"><thead><tr>{head}</tr></thead>'
+        '.jg-bar span{display:block;height:100%;border-radius:3px}'
+        # a heading may take two lines: cut to one, "episodes whole" lost its second word
+        '.jg-scores th{white-space:normal;overflow:visible;vertical-align:bottom;'
+        'line-height:1.25}</style>'
+        f'<table class="jg-table jg-scores" aria-label="Method scores"><thead><tr>{head}</tr></thead>'
         f'<tbody>{"".join(body)}</tbody></table>')
 
 
