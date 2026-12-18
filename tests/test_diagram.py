@@ -69,3 +69,38 @@ def test_every_path_the_generator_walks_is_a_path_of_the_diagram():
                     assert (a, b) in edges, (pid, a, b)
                 checked += 1
     assert checked > 2000
+
+
+def test_steps_after_an_unconditional_end_are_not_part_of_the_flow():
+    # Step 2 ends the procedure whatever happens; MITOS still lists a step 3.
+    steps = [step(1, "Receive"), step(2, "Issue", exit=True), step(3, "Archive")]
+    assert diagram.flow(steps) == [("start", 1), (1, 2), (2, "end")]
+    assert diagram.unreached(steps) == [3]
+    dot = diagram.dot(steps)
+    node = next(line for line in dot.splitlines() if line.strip().startswith("s3 "))
+    assert "dashed" in node and "not reached" in node
+    assert "s3 -> " not in dot and "-> s3;" not in dot           # no flow through it
+    assert diagram.unreached([step(1, "Receive"), step(2, "Issue")]) == []
+
+
+def test_in_the_real_catalogue_every_step_of_the_flow_can_be_reached():
+    for pid in ("104872", "144400", "955481"):
+        for steps in (CAT.procedures[pid]["steps"], CAT.procedures[pid]["digital_steps"]):
+            edges = diagram.flow(steps)
+            reached = {"start"}
+            for _ in range(len(steps) + 1):
+                reached |= {b for a, b in edges if a in reached}
+            assert {a for a, _ in edges} <= reached, pid
+            numbers = {s["n"] for s in steps}
+            assert reached - {"start", "end"} == numbers - set(diagram.unreached(steps)), pid
+    assert diagram.unreached(CAT.procedures["104872"]["steps"])    # the case that was found
+
+
+def test_a_failure_branch_says_so_in_words():
+    steps = [step(1, "Check"), step(2, "Approval", parent=1),
+             step(3, "Απόρριψη αίτησης", parent=1, exit=True)]
+    dot = diagram.dot(steps)
+    failure = next(line for line in dot.splitlines() if line.strip().startswith("s3 "))
+    assert "unsuccessful" in failure
+    assert "unsuccessful" not in next(line for line in dot.splitlines()
+                                      if line.strip().startswith("s2 "))

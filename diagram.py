@@ -27,8 +27,25 @@ def flow(steps: list) -> list:
 
     The first main-line step follows the start. After a step come its
     alternatives when it has any, else the next main-line step, else the
-    end. A step that ends the procedure goes to the end.
+    end. A step that ends the procedure goes to the end. Only steps that can
+    be reached from the start are part of the flow: MITOS sometimes lists
+    steps after one that always ends the procedure (see ``unreached``).
     """
+    edges = _edges(steps)
+    reached = {"start"}
+    for _ in range(len(steps) + 1):
+        reached |= {b for a, b in edges if a in reached}
+    return [(a, b) for a, b in edges if a in reached]
+
+
+def unreached(steps: list) -> list:
+    """The numbers of the published steps that no path from the start reaches."""
+    reached = {b for _, b in flow(steps)}
+    return sorted(s["n"] for s in steps if s["n"] not in reached)
+
+
+def _edges(steps: list) -> list:
+    """What follows each step, reachable or not."""
     main, children = step_tree(steps)
     out = [("start", main[0]["n"])] if main else [("start", "end")]
     for s in sorted(steps, key=lambda s: s["n"]):
@@ -48,10 +65,11 @@ def _text(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _label(title: str, role: str, width: int = 26) -> str:
+def _label(title: str, role: str, note: str = "", width: int = 26) -> str:
     lines = [_text(line) for line in textwrap.wrap(title or "", width) or [""]]
     label = "\\n".join(lines)
-    return label + (f"\\n\\n{_text(role)}" if role else "")
+    label += f"\\n\\n{_text(role)}" if role else ""
+    return label + (f"\\n({note})" if note else "")
 
 
 def dot(steps: list, name=lambda text: text or "", direction: str = "LR") -> str:
@@ -69,12 +87,22 @@ def dot(steps: list, name=lambda text: text or "", direction: str = "LR") -> str
         '  end [shape=circle label="" width=0.28 penwidth=3 style=filled fillcolor="#fee2e2" '
         'color="#991b1b" tooltip="end"];',
     ]
+    apart = set(unreached(steps))
     for s in sorted(steps, key=lambda s: s["n"]):
+        if s["n"] in apart:
+            # published, but after a step that always ends the procedure: shown
+            # apart, with no flow through it
+            lines.append(f'  s{s["n"]} [shape=box style="rounded,dashed" color="#94a3b8" '
+                         f'fontcolor="#64748b" '
+                         f'label="{_label(name(s["title"]), name(s["role"]), "not reached")}"];')
+            lines.append(f'  end -> s{s["n"]} [style=invis];')
+            continue
         colour = FAILURE if s["n"] in failure else _TASK if s["n"] in on_main else _BRANCH
         fill = "#fef2f2" if s["n"] in failure else "#eff6ff" if s["n"] in on_main else "#f8fafc"
+        note = "unsuccessful" if s["n"] in failure else ""      # in words, not by colour alone
         lines.append(f'  s{s["n"]} [shape=box style="rounded,filled" fillcolor="{fill}" '
                      f'color="{colour}" penwidth={2 if s["n"] in failure else 1} '
-                     f'label="{_label(name(s["title"]), name(s["role"]))}"];')
+                     f'label="{_label(name(s["title"]), name(s["role"]), note)}"];')
     choices = set()
     for a, b in flow(steps):
         src = "start" if a == "start" else f"s{a}"

@@ -204,10 +204,14 @@ def steps_table(pid: str) -> None:
         # procedure is unreadable
         with st.container(height=min(520, 150 + 95 * len(steps)), border=True):
             st.graphviz_chart(diagram.dot(steps, cat.en, "TB"), width="content")
-        st.caption("The flow of the procedure, in BPMN notation: a box is a step, with who "
-                   "performs it; a diamond is a choice between alternatives; a red box is an "
-                   "alternative that makes the request unsuccessful. An instance in the log "
-                   "is one path from the green circle to the red one. MITOS draws its own "
+        st.caption("The procedure MITOS publishes, as the generator walks it, in BPMN "
+                   "notation: a box is a step, with who performs it; a diamond is a choice "
+                   "between alternatives; a red box marked *unsuccessful* is an alternative "
+                   "that fails the request; a dashed box is a step MITOS lists after one that "
+                   "always ends the procedure, so no request reaches it. A completed request "
+                   "in the log is one path from the green circle to the red one. An abandoned "
+                   "request stops part-way, and a request refused for lack of evidence may end "
+                   "on a synthetic refusal step that is not in the diagram. MITOS draws its own "
                    f"diagram, with the documents each step needs: [open it on MITOS]"
                    f"({diagram.mitos_bpmn_url(pid, label == 'Digital')}).")
         st.dataframe(pd.DataFrame([{
