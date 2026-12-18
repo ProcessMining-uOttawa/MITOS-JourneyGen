@@ -278,3 +278,43 @@ def test_an_upload_named_like_a_partition_reaches_the_bundles_view():
     assert "uploaded: my_partition.csv" in options
     assert "register only, overlapping" in options
     assert "register only, partition" not in options       # built-in partitions stay out
+
+
+def test_the_score_table_headings_may_wrap_and_are_given_in_full():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(100).run()
+    button(at, "Generate").click().run()
+    go(at, "Score a method")
+    table = next(h.body for h in at.get("html") if "Method scores" in h.body)
+    assert "jg-scores" in table and ".jg-scores th{white-space:normal" in table
+    for heading in ("episodes whole", "journeys clean", "shared found", "shared precision",
+                    "in 2+ journeys"):
+        assert f">{heading}</th>" in table, heading
+
+
+def test_a_log_without_any_shared_instance_is_still_scored():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(10).run()
+    button(at, "Generate").click().run()
+    assert (at.session_state["result"]["inst"].shared_with == "").all()   # nothing is shared
+    go(at, "Score a method")
+    button(at, "Register only").click().run()
+    assert not at.exception, at.exception
+    card = next(m for m in at.metric if m.label == "Most shared instances found")
+    assert "nan" not in card.value.lower() and card.value == "none to find"
+    assert any("Method scores" in h.body and "register only, overlapping" in h.body
+               for h in at.get("html"))                   # the table is drawn all the same
+
+
+def test_the_score_view_defines_shared_instances_as_the_scorer_does():
+    at = go(start(), "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(10).run()
+    button(at, "Generate").click().run()
+    go(at, "Score a method")
+    text = " ".join(m.value for m in at.markdown)
+    for name in ("Shared found.", "Shared precision."):
+        definition = text[text.index(name):].split("\n- ")[0]
+        assert "background" in definition, name          # a reused background request counts
+    button(at, "Register only").click().run()
+    card = next(m for m in at.metric if m.label == "Most shared instances found")
+    assert "background" in card.help

@@ -1,5 +1,6 @@
 """The dataset in ``out/`` is what the command line gives for seed 1, on every
 platform, as long as the catalogue is the one it was made with."""
+import gzip
 import json
 import os
 
@@ -23,8 +24,31 @@ def test_out_is_reproduced_by_seed_1(tmp_path):
     args = manifest["arguments"]
     run = g.Generator(cat, cfg, args["seed"], args["rate_scale"])
     run.run(args["citizens"])
-    run.write(str(tmp_path), args["lang"], args)
+    zipped = "events.xes.gz" in manifest["log_files"]
+    run.write(str(tmp_path), args["lang"], args, args["format"], zipped)
     for name in ("events.csv", "truth_instances.csv", "truth_episodes.csv", "services.csv"):
         with open(os.path.join(ROOT, "out", name), "rb") as f:
             kept = f.read()
         assert (tmp_path / name).read_bytes() == kept, name
+    # The XES is compared as XML: the same text can be deflated to different
+    # bytes by different builds of zlib.
+    if zipped:
+        with gzip.open(os.path.join(ROOT, "out", "events.xes.gz"), "rb") as f:
+            kept = f.read()
+        with gzip.open(tmp_path / "events.xes.gz", "rb") as f:
+            assert f.read() == kept, "events.xes.gz"
+
+
+def test_the_bundled_xes_holds_the_events_of_the_bundled_csv():
+    import csv
+    import xml.etree.ElementTree as ET
+    with open(os.path.join(ROOT, "out", "events.csv"), encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    with gzip.open(os.path.join(ROOT, "out", "events.xes.gz"), "rb") as f:
+        log = ET.parse(f).getroot()   # nosec B314 - the repository's own file
+    traces = log.findall("{*}trace")
+    assert len(traces) == len({r["case_id"] for r in rows})
+    assert sum(len(t.findall("{*}event")) for t in traces) == len(rows)
+    first = traces[0].find("{*}event")
+    keys = {a.get("key") for a in first}
+    assert {"concept:name", "time:timestamp", "start_timestamp"} <= keys

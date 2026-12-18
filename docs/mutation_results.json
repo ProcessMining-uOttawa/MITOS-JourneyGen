@@ -1,6 +1,6 @@
 {
  "without_golden": true,
- "date": "2026-12-10",
+ "date": "2026-12-17",
  "mutants": [
   {
    "n": 1,
@@ -239,6 +239,13 @@
    "bug": "a refused request shows its steps and no refusal",
    "verdict": "killed",
    "caught_by": "FAILED tests/test_generator_rules.py::test_a_refused_request_never_shows_the_step_that_grants_it"
+  },
+  {
+   "n": 35,
+   "file": "prototype/score.py",
+   "bug": "shared precision is shared found under another name",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_score.py::test_shared_precision_is_the_share_of_flagged_instances_that_are_shared"
   }
  ]
 }

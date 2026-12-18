@@ -98,6 +98,9 @@ MUTANTS = [
      "if False:   # nothing happened in this log", "Hawkes fails on a log without any event"),
     ("generate.py", "if len(path) > 1 else []) + [REFUSAL]", "if len(path) > 1 else path)",
      "a refused request shows its steps and no refusal"),
+    ("prototype/score.py", "float(flagged.isin(list(shared)).mean()) if len(flagged)",
+     "float(pd.Index(list(shared)).isin(flagged).mean()) if len(flagged)",
+     "shared precision is shared found under another name"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]
