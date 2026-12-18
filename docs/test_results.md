@@ -1,19 +1,19 @@
 # Test results
 
-MITOS-JourneyGen 1.0.1, run on 2026-12-15 with Python 3.13.2 on Windows. Written by `docs/build_test_report.py`; the strategy behind these tests is in [testing.md](testing.md).
+MITOS-JourneyGen 1.0.1, run on 2026-12-17 with Python 3.13.2 on Windows. Written by `docs/build_test_report.py`; the strategy behind these tests is in [testing.md](testing.md).
 
 | | |
 |---|---|
-| Test cases | **136 of 136 passed** in 337 s |
-| Statement coverage | **93%** (2,617 of 2,828 statements) |
-| Security scan (bandit) | **0 issues** in 4,787 lines; 7 reviewed exceptions marked `# nosec` |
-| Mutation check | **34 of 34 planted bugs caught** without the byte-for-byte test (2026-12-10) |
+| Test cases | **138 of 138 passed** in 326 s |
+| Statement coverage | **93%** (2,623 of 2,831 statements) |
+| Security scan (bandit) | **0 issues** in 4,818 lines; 7 reviewed exceptions marked `# nosec` |
+| Mutation check | **35 of 35 planted bugs caught** without the byte-for-byte test (2026-12-17) |
 
 ## Coverage by module
 
 | Module | Statements | Covered |
 |---|---:|---:|
-| `app.py` | 965 | 83% |
+| `app.py` | 967 | 83% |
 | `build_catalogue.py` | 150 | 93% |
 | `bundles.py` | 364 | 100% |
 | `catalogue_changes.py` | 136 | 97% |
@@ -22,7 +22,7 @@ MITOS-JourneyGen 1.0.1, run on 2026-12-15 with Python 3.13.2 on Windows. Written
 | `prototype/hawkes.py` | 119 | 99% |
 | `prototype/latent.py` | 157 | 99% |
 | `prototype/register.py` | 116 | 100% |
-| `prototype/score.py` | 93 | 100% |
+| `prototype/score.py` | 94 | 100% |
 
 ## Mutation check
 
@@ -64,6 +64,7 @@ Each row is a bug planted in the code, and a test that fails because of it (with
 | 32 | `prototype/register.py` | the register command ignores instances an answer leaves out | killed | test_command_line.py::test_the_register_command_counts_an_instance_left_out_as_a_journey |
 | 33 | `prototype/hawkes.py` | Hawkes fails on a log without any event | killed | test_command_line.py::test_a_log_without_any_event_gives_no_journey[hawkes-_hawkes] |
 | 34 | `generate.py` | a refused request shows its steps and no refusal | killed | test_generator_rules.py::test_a_refused_request_never_shows_the_step_that_grants_it |
+| 35 | `prototype/score.py` | shared precision is shared found under another name | killed | test_score.py::test_shared_precision_is_the_share_of_flagged_instances_that_are_shared |
 
 ## Test cases
 
@@ -73,20 +74,20 @@ Drive the app without a browser: every view renders, a log is generated in both 
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Every view renders before a log exists | passed | 20.8 |
-| The start page leads to generate | passed | 2.6 |
-| A scenario is a story first and an editor on request | passed | 2.1 |
-| Picking a life event once is enough | passed | 3.2 |
-| The method guide opens as a page of its own | passed | 0.6 |
-| Unrealistic values are pointed out where they are set | passed | 4.0 |
-| Generate inspect and score (CSV-events.csv) | passed | 24.5 |
-| Generate inspect and score (XES, gzipped-events.xes.gz) | passed | 25.6 |
-| The latent models kinds reach the bundles view | passed | 53.7 |
-| The same seed gives the same log as the command line | passed | 7.1 |
-| A scenario naming a withdrawn procedure is reported | passed | 1.2 |
-| An uploaded answer is scored again when it is replaced | passed | 9.8 |
-| Inspect counts each shared instance once | passed | 7.2 |
-| An upload named like a partition reaches the bundles view | passed | 10.6 |
+| Every view renders before a log exists | passed | 15.0 |
+| The start page leads to generate | passed | 3.6 |
+| A scenario is a story first and an editor on request | passed | 3.5 |
+| Picking a life event once is enough | passed | 4.9 |
+| The method guide opens as a page of its own | passed | 2.6 |
+| Unrealistic values are pointed out where they are set | passed | 5.1 |
+| Generate inspect and score (CSV-events.csv) | passed | 20.1 |
+| Generate inspect and score (XES, gzipped-events.xes.gz) | passed | 19.9 |
+| The latent models kinds reach the bundles view | passed | 43.3 |
+| The same seed gives the same log as the command line | passed | 8.3 |
+| A scenario naming a withdrawn procedure is reported | passed | 3.7 |
+| An uploaded answer is scored again when it is replaced | passed | 10.5 |
+| Inspect counts each shared instance once | passed | 7.7 |
+| An upload named like a partition reaches the bundles view | passed | 11.3 |
 
 ### `tests/test_assets.py` (3 of 3 passed)
 
@@ -94,7 +95,7 @@ The logo files are what assets/make_logo.py writes, and the app uses them.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| The svg files match their script | passed | 0.2 |
+| The svg files match their script | passed | 0.1 |
 | The browser icon is a square png | passed | 0.0 |
 | The app shows the logo and offers both themes | passed | 0.0 |
 
@@ -104,9 +105,9 @@ From journeys to a service-level log and integration candidates.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| A journey becomes a case and a service an activity | passed | 0.1 |
-| Candidates say what follows what and how long citizens wait | passed | 0.2 |
-| Sequences and repeated requests | passed | 0.2 |
+| A journey becomes a case and a service an activity | passed | 0.0 |
+| Candidates say what follows what and how long citizens wait | passed | 0.1 |
+| Sequences and repeated requests | passed | 0.1 |
 | The xes holds a trace per journey with both timestamps | passed | 0.1 |
 | True episodes put a shared instance in both journeys | passed | 0.0 |
 | Each kind of recommendation is recognised | passed | 0.4 |
@@ -116,10 +117,10 @@ From journeys to a service-level log and integration candidates.
 | The top list is ranked and varied | passed | 0.4 |
 | The ranking travels with the journey log | passed | 0.9 |
 | A pair the entry point covers is not said twice | passed | 0.3 |
-| Rare and weakly tied pairs are left out | passed | 1.2 |
-| Failed requests are counted for each recommendation | passed | 1.2 |
-| Rare pairs are not candidates | passed | 0.3 |
-| A pair explained by a popular service is not recommended | passed | 0.6 |
+| Rare and weakly tied pairs are left out | passed | 1.1 |
+| Failed requests are counted for each recommendation | passed | 0.9 |
+| Rare pairs are not candidates | passed | 0.2 |
+| A pair explained by a popular service is not recommended | passed | 0.5 |
 
 ### `tests/test_catalogue.py` (4 of 4 passed)
 
@@ -130,7 +131,7 @@ The catalogue download and comparison, without the network.
 | Download reports progress and resumes | passed | 0.0 |
 | A document that cannot be fetched is reported | passed | 0.0 |
 | Progress can stop the download | passed | 0.0 |
-| Comparison finds what changed and which scenarios it touches | passed | 33.9 |
+| Comparison finds what changed and which scenarios it touches | passed | 30.1 |
 
 ### `tests/test_command_line.py` (47 of 47 passed)
 
@@ -138,18 +139,18 @@ The command lines, end to end on a small dataset, and the catalogue build from a
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Generate writes the log the truth and a manifest | passed | 13.5 |
+| Generate writes the log the truth and a manifest | passed | 11.1 |
 | Generate describe lists scenarios and remarks | passed | 0.3 |
-| Generate refuses a scenario it cannot run | passed | 0.4 |
-| Generate says when values look unrealistic | passed | 3.5 |
-| Bundles writes the answer files | passed | 4.2 |
-| Prototype discovery and scoring | passed | 9.0 |
+| Generate refuses a scenario it cannot run | passed | 0.3 |
+| Generate says when values look unrealistic | passed | 2.4 |
+| Bundles writes the answer files | passed | 3.4 |
+| Prototype discovery and scoring | passed | 6.7 |
 | Build catalogue offline from a cache | passed | 0.0 |
 | Build catalogue stops when documents are missing | passed | 0.0 |
 | Build catalogue downloads then builds | passed | 0.0 |
-| Catalogue changes command line | passed | 0.1 |
+| Catalogue changes command line | passed | 0.0 |
 | Catalogue changes refuses a download that lost procedures | passed | 0.1 |
-| The other prototype methods write journeys | passed | 7.5 |
+| The other prototype methods write journeys | passed | 5.9 |
 | Each kind of change in a procedure is named (change0-title) | passed | 0.0 |
 | Each kind of change in a procedure is named (change1-steps: 2 to 1) | passed | 0.0 |
 | Each kind of change in a procedure is named (change2-steps: branching) | passed | 0.0 |
@@ -161,38 +162,39 @@ The command lines, end to end on a small dataset, and the catalogue build from a
 | Each kind of change in a procedure is named (change8-validity: P1Y to none) | passed | 0.0 |
 | Each kind of change in a procedure is named (change9-owner) | passed | 0.0 |
 | Every command line explains every option (generate.py) | passed | 0.3 |
-| Every command line explains every option (bundles.py) | passed | 2.9 |
-| Every command line explains every option (build_catalogue.py) | passed | 0.5 |
-| Every command line explains every option (catalogue_changes.py) | passed | 0.4 |
-| Every command line explains every option (prototype/discover.py) | passed | 2.5 |
-| Every command line explains every option (prototype/hawkes.py) | passed | 3.2 |
-| Every command line explains every option (prototype/latent.py) | passed | 2.5 |
-| Every command line explains every option (prototype/register.py) | passed | 2.4 |
-| Every command line explains every option (prototype/score.py) | passed | 2.4 |
+| Every command line explains every option (bundles.py) | passed | 2.1 |
+| Every command line explains every option (build_catalogue.py) | passed | 0.4 |
+| Every command line explains every option (catalogue_changes.py) | passed | 0.2 |
+| Every command line explains every option (prototype/discover.py) | passed | 1.8 |
+| Every command line explains every option (prototype/hawkes.py) | passed | 2.3 |
+| Every command line explains every option (prototype/latent.py) | passed | 1.9 |
+| Every command line explains every option (prototype/register.py) | passed | 2.1 |
+| Every command line explains every option (prototype/score.py) | passed | 2.0 |
 | A log with nothing to learn gives single journeys (discover--tables0) | passed | 0.1 |
 | A log with nothing to learn gives single journeys (hawkes-_hawkes-tables1) | passed | 0.1 |
-| A log with nothing to learn gives single journeys (latent-_latent-tables2) | passed | 0.7 |
+| A log with nothing to learn gives single journeys (latent-_latent-tables2) | passed | 0.5 |
 | A log with nothing to learn gives single journeys (register-_register-tables3) | passed | 0.4 |
-| The register reads a validity in hours as the generator does | passed | 0.1 |
-| The same seed gives the same gzipped bytes whenever it is run | passed | 1.2 |
-| The score by scenario follows the same rules as the overall score (ids0-rows0-0.0) | passed | 0.7 |
-| The score by scenario follows the same rules as the overall score (ids1-rows1-100.0) | passed | 0.6 |
-| The register command counts an instance left out as a journey | passed | 0.3 |
-| A log without any event gives no journey (discover-) | passed | 0.5 |
-| A log without any event gives no journey (hawkes-_hawkes) | passed | 0.1 |
-| A log without any event gives no journey (latent-_latent) | passed | 0.1 |
+| The register reads a validity in hours as the generator does | passed | 0.0 |
+| The same seed gives the same gzipped bytes whenever it is run | passed | 1.1 |
+| The score by scenario follows the same rules as the overall score (ids0-rows0-0.0) | passed | 0.6 |
+| The score by scenario follows the same rules as the overall score (ids1-rows1-100.0) | passed | 0.5 |
+| The register command counts an instance left out as a journey | passed | 0.2 |
+| A log without any event gives no journey (discover-) | passed | 0.4 |
+| A log without any event gives no journey (hawkes-_hawkes) | passed | 0.0 |
+| A log without any event gives no journey (latent-_latent) | passed | 0.0 |
 | A log without any event gives no journey (register-_register) | passed | 0.5 |
 | A method given no instance returns no journey (discover) | passed | 0.0 |
 | A method given no instance returns no journey (hawkes) | passed | 0.0 |
 | A method given no instance returns no journey (latent) | passed | 0.0 |
 
-### `tests/test_default_dataset.py` (1 of 1 passed)
+### `tests/test_default_dataset.py` (2 of 2 passed)
 
 The dataset in ``out/`` is what the command line gives for seed 1, on every platform, as long as the catalogue is the one it was made with.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Out is reproduced by seed 1 | passed | 9.7 |
+| Out is reproduced by seed 1 | passed | 38.5 |
+| The bundled xes holds the events of the bundled csv | passed | 3.8 |
 
 ### `tests/test_generator_rules.py` (15 of 15 passed)
 
@@ -200,21 +202,21 @@ The rules a generated log promises, checked one by one on generated data.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Every step lasts between the mitos minimum and maximum | passed | 3.0 |
+| Every step lasts between the mitos minimum and maximum | passed | 2.1 |
 | Counter steps happen in office hours | passed | 0.0 |
-| No instance is attempted more often than allowed | passed | 1.0 |
-| Failure branches follow their weight | passed | 3.8 |
-| Reuse follows its probability | passed | 11.4 |
+| No instance is attempted more often than allowed | passed | 0.6 |
+| Failure branches follow their weight | passed | 3.0 |
+| Reuse follows its probability | passed | 9.0 |
 | A certificate is reused only while it is valid | passed | 0.0 |
-| A procedure fails when its required evidence was never obtained | passed | 1.0 |
-| A procedure starts after every attempt at its evidence | passed | 1.0 |
-| A procedure refused for lack of evidence is not tried again | passed | 1.0 |
+| A procedure fails when its required evidence was never obtained | passed | 0.9 |
+| A procedure starts after every attempt at its evidence | passed | 0.9 |
+| A procedure refused for lack of evidence is not tried again | passed | 0.9 |
 | Every evidence request names the request it was made for | passed | 0.0 |
 | No procedure completes once evidence requested for it failed | passed | 0.0 |
-| A refused request never shows the step that grants it | passed | 0.9 |
+| A refused request never shows the step that grants it | passed | 0.8 |
 | A refusal follows some but not all of the steps | passed | 0.9 |
 | Every request refused for lack of evidence ends on a refusal | passed | 0.1 |
-| The synthetic refusal step has an english label | passed | 0.4 |
+| The synthetic refusal step has an english label | passed | 0.3 |
 
 ### `tests/test_release.py` (4 of 4 passed)
 
@@ -242,7 +244,7 @@ The remarks on unrealistic values, and the checks that stop a run.
 | Check stops what cannot run | passed | 0.0 |
 | A procedure waiting for one the scenario does not list stops a run | passed | 0.0 |
 
-### `tests/test_score.py` (8 of 8 passed)
+### `tests/test_score.py` (9 of 9 passed)
 
 The scores of a journey-discovery method, worked out by hand.
 
@@ -253,9 +255,10 @@ The scores of a journey-discovery method, worked out by hand.
 | A perfect and an empty answer | passed | 0.2 |
 | A fixed gap starts a new journey after a quiet spell | passed | 0.0 |
 | A membership given twice counts once | passed | 0.1 |
-| An instance left out counts as a journey of its own | passed | 0.4 |
+| An instance left out counts as a journey of its own | passed | 0.3 |
 | Added journeys cannot collide with the answers own | passed | 0.0 |
-| Case ids may be numbers | passed | 0.2 |
+| Case ids may be numbers | passed | 0.1 |
+| Shared precision is the share of flagged instances that are shared | passed | 0.3 |
 
 ### `tests/test_security.py` (16 of 16 passed)
 
@@ -264,18 +267,18 @@ What the security assessment (bandit) led to: safe XES attributes, a downloader 
 | Test case | Result | Seconds |
 |---|---|---:|
 | Xml attributes are escaped and cleaned | passed | 0.0 |
-| An xes log with awkward labels is well formed | passed | 4.8 |
+| An xes log with awkward labels is well formed | passed | 3.4 |
 | The journey log xes is well formed | passed | 0.0 |
 | The downloader only fetches from the mitos api | passed | 0.0 |
 | A procedure id cannot name a file outside the cache | passed | 0.0 |
 | A download refuses a list with a strange id | passed | 0.0 |
-| The bundled scenarios are within the limits | passed | 0.3 |
-| Values that would run away stop a run (<lambda>-window) | passed | 0.4 |
+| The bundled scenarios are within the limits | passed | 0.4 |
+| Values that would run away stop a run (<lambda>-window) | passed | 0.3 |
 | Values that would run away stop a run (<lambda>-rate for 30-44) | passed | 0.3 |
 | Values that would run away stop a run (<lambda>-rate) | passed | 0.4 |
-| Values that would run away stop a run (<lambda>-chance) | passed | 0.4 |
+| Values that would run away stop a run (<lambda>-chance) | passed | 0.3 |
 | Values that would run away stop a run (<lambda>-delay) | passed | 0.3 |
-| Values that would run away stop a run (<lambda>-background) | passed | 0.4 |
+| Values that would run away stop a run (<lambda>-background) | passed | 0.3 |
 | Values that would run away stop a run (<lambda>-max_attempts) | passed | 0.3 |
 | Values that would run away stop a run (<lambda>-retry_probability) | passed | 0.3 |
-| Values that would run away stop a run (<lambda>-evidence_depth) | passed | 0.8 |
+| Values that would run away stop a run (<lambda>-evidence_depth) | passed | 0.3 |
