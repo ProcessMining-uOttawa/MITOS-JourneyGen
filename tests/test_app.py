@@ -301,7 +301,7 @@ def test_inspect_draws_durations_as_boxes_and_the_timeline_by_episode():
     assert rows.value == "One per episode"
     rows.set_value("One per service").run()
     assert not at.exception, at.exception
-    assert any("shown_end" in s and "'top'" not in s for s in map(str, inspect_charts(at)))
+    assert any("'service'" in s and "'top'" not in s for s in map(str, inspect_charts(at)))
 
 
 def test_the_timeline_by_episode_shows_real_intervals_life_events_and_reuse():
@@ -317,3 +317,42 @@ def test_the_timeline_by_episode_shows_real_intervals_life_events_and_reuse():
     assert any("time of the reuse is not recorded" in c.value for c in at.caption)
     rows = next(r for r in at.radio if r.label == "Rows of the timeline")
     assert "overlap" not in rows.help
+
+
+def default_citizen_timeline(view=None):
+    """Inspect on the default log, on the citizen whose photo three episodes share."""
+    at = go(start(), "Generate")
+    button(at, "Generate").click().run()
+    go(at, "Inspect")
+    next(b for b in at.selectbox if b.label == "Citizen").set_value("C81629556").run()
+    if view:
+        next(r for r in at.radio if r.label == "Rows of the timeline").set_value(view).run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_the_timeline_is_also_a_table_that_tells_the_copies_of_a_reused_request_apart():
+    at = default_citizen_timeline()
+    table = at.table[0].value.reset_index()        # Row is the row header
+    assert {"Row", "Request", "Service", "Start", "End", "In this row"} <= set(table.columns)
+    photo = table[table.Request == "S0003446"]            # requested once, reused twice
+    assert len(photo) == 3 and photo.Row.nunique() == 3
+    assert sorted(photo["In this row"]) == ["requested here", "reused here", "reused here"]
+    assert photo[photo["In this row"] == "requested here"].Row.iloc[0].startswith("E000476")
+    assert {row.split(":")[0] for row in photo.Row} == {"E000476", "E000478", "E000479"}
+    # every copy carries the real times, to the second
+    assert set(photo.Start) == {"2024-09-16 10:52:27"} and set(photo.End) == {"2024-09-16 10:57:02"}
+    # and each mark of the chart names its row
+    lanes = next(str(s) for s in inspect_charts(at) if "'top'" in str(s))
+    assert "'field': 'lane'" in lanes
+
+
+def test_the_timeline_by_service_draws_real_intervals_too():
+    at = default_citizen_timeline("One per service")
+    chart = next(str(s) for s in inspect_charts(at) if "'service'" in str(s) and "'top'" not in str(s))
+    assert "shown_end" not in chart          # a request of four minutes is not drawn days wide
+    assert "'x2': {'field': 'end'" in chart and "'tick'" in chart
+    assert "%H:%M:%S" in chart
+    table = at.table[0].value.reset_index()        # Row is the row header
+    assert len(table) == table.Request.nunique()          # one row per request in this view
+    assert any("tick" in c.value for c in at.caption)

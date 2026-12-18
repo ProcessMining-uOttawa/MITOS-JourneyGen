@@ -1019,7 +1019,26 @@ def view_inspect() -> None:
     outline = alt.Stroke("shared:N", legend=None,
                          scale=alt.Scale(domain=["shared", "not shared"],
                                          range=["white" if dark() else "black", "transparent"]))
-    tip = ["case_id", "service", "start", "end", "role", "outcome", "belongs to", "also in"]
+    second = "%Y-%m-%d %H:%M:%S"
+    tip = ["case_id", "service", alt.Tooltip("start:T", title="start", format=second),
+           alt.Tooltip("end:T", title="end", format=second), "role", "outcome", "belongs to",
+           "also in"]
+
+    def as_table(frame: pd.DataFrame, row: str, note: str) -> None:
+        """The marks of the chart as a table: an HTML table, which a keyboard and a
+        screen reader can go through, where the chart offers only a pointer."""
+        table = pd.DataFrame({
+            "Row": frame[row].to_numpy(), "Request": frame.case_id.to_numpy(),
+            "Service": frame.service.to_numpy(),
+            "Start": frame.start.dt.strftime(second).to_numpy(),
+            "End": frame.end.dt.strftime(second).to_numpy(),
+            "In this row": (frame.reused.to_numpy() if "reused" in frame.columns
+                            else "requested here"),
+            "Belongs to": frame["belongs to"].to_numpy(), "Outcome": frame.outcome.to_numpy()})
+        with st.expander("The timeline as a table"):
+            st.caption(note)
+            st.table(table.set_index("Row"))
+
     if by_episode:
         # A lane per episode: a few rows whatever the number of services, and an
         # instance that two episodes share is drawn in both lanes.
@@ -1031,7 +1050,6 @@ def view_inspect() -> None:
         lanes = list(dict.fromkeys(rows.sort_values(["reused", "start"]).lane))
         rows = charts.place(rows, lanes)
         lines = int(rows.slot.max()) + 1
-        second = "%Y-%m-%d %H:%M:%S"
         ink = "white" if dark() else "black"
         # lane i is centred on i; the axis shows the lanes' names at those numbers
         where = alt.Scale(domain=[len(lanes) - 0.5, -0.5], nice=False, zero=False)
@@ -1043,11 +1061,9 @@ def view_inspect() -> None:
             opacity=alt.Opacity("reused:N", legend=None,
                                 scale=alt.Scale(domain=["requested here", "reused here"],
                                                 range=[1.0, 0.4])),
-            tooltip=["case_id", "service",
-                     alt.Tooltip("start:T", title="start", format=second),
-                     alt.Tooltip("end:T", title="end", format=second),
-                     "role", "outcome", "belongs to", "also in",
-                     alt.Tooltip("reused", title="in this row")])
+            # the row first: two copies of a reused request differ only by it
+            tooltip=[alt.Tooltip("lane", title="row"),
+                     alt.Tooltip("reused", title="in this row")] + tip)
         mine_eps = eps[eps.citizen_id == who]
         events = pd.DataFrame({
             "lane": [f"{e}: {scen_of.get(e, '')}" for e in mine_eps.episode_id],
@@ -1075,19 +1091,31 @@ def view_inspect() -> None:
                    "was first made, because the time of the reuse is not recorded. Requests "
                    "close in time are stacked. A method sees none of the rows: finding them "
                    "is the task.")
+        order = {lane: i for i, lane in enumerate(lanes)}
+        as_table(rows.assign(o=rows.lane.map(order)).sort_values(["o", "start"]), "lane",
+                 "One line per mark of the chart, in the same rows: a reused request has a "
+                 "line in its own episode's row and one in each row that reused it.")
         return
-    mine["shown_end"] = mine[["end"]].assign(m=mine.start + width).max(axis=1)
-    chart = alt.Chart(mine).mark_bar(height=14).encode(
-        x=alt.X("start:T", title=None), x2="shown_end:T",
+    # the real interval here too, with a tick at the start so that a request of a
+    # few minutes still shows: a minimum width would misstate its duration
+    base = alt.Chart(mine).encode(
         y=alt.Y("service:N", sort=alt.SortField("start"), title=None,
                 axis=alt.Axis(labelLimit=330, labelOverlap=False)),
         color=alt.Color("belongs to:N", legend=alt.Legend(orient="bottom", columns=2,
                                                           labelLimit=400)),
-        stroke=outline, strokeWidth=alt.value(2), tooltip=tip).properties(height=alt.Step(22))
+        tooltip=tip)
+    chart = alt.layer(
+        base.mark_bar(height=14).encode(x=alt.X("start:T", title=None), x2="end:T",
+                                        stroke=outline, strokeWidth=alt.value(2)),
+        base.mark_tick(thickness=3, size=16).encode(x="start:T"),
+    ).properties(height=alt.Step(22))
     st.altair_chart(chart, width="stretch")
-    st.caption("Each bar is one service instance, coloured by the true episode it belongs to. "
-               "An outline marks an instance that another episode reused. A method sees "
-               "none of the colours: finding them is the task.")
+    st.caption("Each bar is one service instance, over its real times, coloured by the true "
+               "episode it belongs to; a tick marks its start, so that a request of a few "
+               "minutes still shows. An outline marks an instance that another episode "
+               "reused. A method sees none of the colours: finding them is the task.")
+    as_table(mine.sort_values("start"), "service",
+             "One line per request, in the order they started.")
 
 
 # --------------------------------------------------------------------- score
