@@ -62,7 +62,7 @@ How to read the columns:
   made only of background instances is not counted, in either direction.
 - **Shared found**: of the truly shared instances, those placed in two or more
   journeys. This dataset has only 26 of them, so that column moves a lot by
-  chance; on a log with 849 of them, Hawkes + register found 70%.
+  chance; on a log with 779 of them, Hawkes + register found 73%.
 - **Shared precision**: of the instances a method placed in two or more
   journeys, those that are truly shared. A dash where a method puts no
   instance in two journeys. The register finds shared instances by adding
@@ -220,8 +220,8 @@ to the journey. The A stays in its own journey as well.
 citizen reuses a certificate, the second episode contains no request for it:
 there is no event to learn from, only an absence. The register turns that
 absence into a link. It lifts shared instances found from at most 12% to
-between 73% and 77% on the default dataset, which has only 26 of them, and to 70% for
-Hawkes on a log with 849. It also flags many instances that are not shared:
+between 73% and 77% on the default dataset, which has only 26 of them, and to 73% for
+Hawkes on a log with 779. It also flags many instances that are not shared:
 "shared found" counts the shared instances it finds, not how many of those it
 flags are right.
 
