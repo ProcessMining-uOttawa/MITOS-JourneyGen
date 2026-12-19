@@ -1,6 +1,6 @@
 {
  "without_golden": true,
- "date": "2026-12-17",
+ "date": "2026-12-19",
  "mutants": [
   {
    "n": 1,
@@ -246,6 +246,20 @@
    "bug": "shared precision is shared found under another name",
    "verdict": "killed",
    "caught_by": "FAILED tests/test_score.py::test_shared_precision_is_the_share_of_flagged_instances_that_are_shared"
+  },
+  {
+   "n": 36,
+   "file": "diagram.py",
+   "bug": "the diagram draws steps no request can reach as part of the flow",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_diagram.py::test_steps_after_an_unconditional_end_are_not_part_of_the_flow"
+  },
+  {
+   "n": 37,
+   "file": "charts.py",
+   "bug": "requests too close to tell apart are drawn on top of each other",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_charts.py::test_requests_too_close_to_tell_apart_are_stacked_though_they_do_not_overlap"
   }
  ]
 }

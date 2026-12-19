@@ -101,6 +101,10 @@ MUTANTS = [
     ("prototype/score.py", "float(flagged.isin(list(shared)).mean()) if len(flagged)",
      "float(pd.Index(list(shared)).isin(flagged).mean()) if len(flagged)",
      "shared precision is shared found under another name"),
+    ("diagram.py", "return [(a, b) for a, b in edges if a in reached]", "return edges",
+     "the diagram draws steps no request can reach as part of the flow"),
+    ("charts.py", "until = max(row[\"end\"], row[\"start\"] + reach)", "until = row[\"end\"]",
+     "requests too close to tell apart are drawn on top of each other"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

@@ -454,7 +454,7 @@ pip install pytest pytest-cov bandit
 python -m pytest tests -q
 ```
 
-About 135 test cases (all passing; see
+About 165 test cases (all passing; see
 [docs/test_results.md](docs/test_results.md), case by case): worked examples
 whose answers were computed by hand, the rules every generated log promises
 (durations within the MITOS bounds, counter steps in office hours, the retry
@@ -471,7 +471,7 @@ Three checks judge the tests themselves, described in
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
 - **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 35
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 37
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a
