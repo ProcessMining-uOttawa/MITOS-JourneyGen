@@ -145,6 +145,25 @@ class Catalogue:
         return out
 
 
+def step_tree(steps: list) -> tuple[list, dict]:
+    """How a MITOS step tree is read: the main line (steps without a parent)
+    and, by step number, the alternatives that follow a step."""
+    by_n = {s["n"]: s for s in steps}
+    children: dict = {}
+    for s in steps:
+        if s["parent"] is not None and s["parent"] in by_n and s["parent"] != s["n"]:
+            children.setdefault(s["parent"], []).append(s)
+    main = [s for s in steps if s["n"] not in {c["n"] for cs in children.values() for c in cs}]
+    return main, children
+
+
+def failure_branches(kids: list) -> list:
+    """For the alternatives after one step, which ones turn an instance sour.
+    Only a choice between alternatives can: a main-line step such as "Delivery
+    of passport or rejection letter" says nothing about this instance."""
+    return [len(kids) > 1 and bool(_NEGATIVE.search(k["title"])) for k in kids]
+
+
 def walk(steps: list, rng: random.Random, negative_weight: float) -> tuple[list, bool]:
     """One path through a MITOS step tree; returns (steps, went_negative).
 
@@ -152,12 +171,7 @@ def walk(steps: list, rng: random.Random, negative_weight: float) -> tuple[list,
     alternatives that follow it; a branch that ends without an exit step
     rejoins the main line at the next main-line step.
     """
-    by_n = {s["n"]: s for s in steps}
-    children: dict = {}
-    for s in steps:
-        if s["parent"] is not None and s["parent"] in by_n and s["parent"] != s["n"]:
-            children.setdefault(s["parent"], []).append(s)
-    main = [s for s in steps if s["n"] not in {c["n"] for cs in children.values() for c in cs}]
+    main, children = step_tree(steps)
     path, negative, seen = [], False, set()
     cur = main[0] if main else None
     while cur is not None and cur["n"] not in seen:
@@ -167,10 +181,7 @@ def walk(steps: list, rng: random.Random, negative_weight: float) -> tuple[list,
             break
         kids = children.get(cur["n"])
         if kids:
-            # Only a choice between alternatives can turn an instance sour: a
-            # main-line step such as "Delivery of passport or rejection
-            # letter" says nothing about this instance.
-            bad = [len(kids) > 1 and bool(_NEGATIVE.search(k["title"])) for k in kids]
+            bad = failure_branches(kids)
             cur = rng.choices(kids, [negative_weight if b else 1.0 for b in bad])[0]
             negative = negative or bad[kids.index(cur)]
         else:
