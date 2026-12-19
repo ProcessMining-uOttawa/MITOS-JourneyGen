@@ -63,6 +63,26 @@ def _paged(endpoint: str, limit: int) -> list:
     return rows
 
 
+def _readable(path: str) -> bool:
+    """Whether the cache file ``path`` exists and holds JSON. One left empty
+    or cut short by an interrupted run of an older version is not."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            json.load(f)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _save(path: str, data) -> None:
+    """Write ``data`` as JSON to ``path`` all at once: a run stopped half-way
+    leaves the file as it was, never empty or cut short."""
+    part = path + ".part"
+    with open(part, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(part, path)
+
+
 def download(cache: str, progress=None) -> list:
     """Fill ``cache`` with the raw API answers; files already there are kept.
     Returns what could not be fetched.
@@ -82,22 +102,19 @@ def download(cache: str, progress=None) -> list:
     for name, endpoint, limit in (("list.json", "services", 100),
                                   ("orgs.json", "organizations", 500)):
         path = os.path.join(cache, name)
-        if not os.path.exists(path):
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(_paged(endpoint, limit), f, ensure_ascii=False)
+        if not _readable(path):
+            _save(path, _paged(endpoint, limit))
     with open(os.path.join(cache, "list.json"), encoding="utf-8") as f:
         rows = json.load(f)
 
     def one(job):
         pid, sub, query = job
         path = os.path.join(cache, sub, pid + ".json")
-        if os.path.exists(path):
+        if _readable(path):
             return
         for attempt in range(3):
             try:
-                data = _get(f"{API}services/{pid}{query}")["data"]
-                with open(path, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False)
+                _save(path, _get(f"{API}services/{pid}{query}")["data"])
                 time.sleep(0.15)
                 return
             except Exception as exc:  # noqa: BLE001 - reported, then retried
@@ -122,8 +139,11 @@ def download(cache: str, progress=None) -> list:
 
 
 def _load_dir(path: str) -> dict:
+    """The cached documents of ``path`` by procedure id, in id order, so that
+    the same cache always builds the same catalogue."""
     out = {}
-    for name in os.listdir(path):
+    names = [n for n in os.listdir(path) if n.endswith(".json")]
+    for name in sorted(names, key=lambda n: (len(n), n)):
         with open(os.path.join(path, name), encoding="utf-8") as f:
             d = json.load(f)
         out[d["id"]] = d
@@ -159,14 +179,17 @@ def build(cache: str) -> dict:
         orgs = {str(o["id"]): o["title"] for o in json.load(f)}
 
     # Official Greek -> English strings, learnt from the procedures that
-    # MITOS publishes in both languages (aligned field by field).
-    official: dict = {}
+    # MITOS publishes in both languages (aligned field by field). When they
+    # translate a string differently, the most frequent rendering wins, and
+    # of equally frequent ones the first in procedure-id order.
+    seen: dict = {}
 
     def learn(a, b):
         if isinstance(a, str) and isinstance(b, str) and a.strip() != b.strip():
-            official.setdefault(a.strip(), b.strip())
+            counts = seen.setdefault(a.strip(), {})
+            counts[b.strip()] = counts.get(b.strip(), 0) + 1
 
-    for pid, e in en.items():
+    for pid, e in sorted(en.items(), key=lambda x: (len(x[0]), x[0])):
         g = el.get(pid)
         if not g:
             continue
@@ -184,6 +207,8 @@ def build(cache: str) -> dict:
             if len(a) == len(b):
                 for x, y in zip(a, b):
                     learn(x, y)
+    # dicts keep insertion order, so max() returns the first of a tie
+    official = {g: max(counts, key=counts.get) for g, counts in seen.items()}
 
     procedures = {}
     for pid, d in sorted(el.items()):

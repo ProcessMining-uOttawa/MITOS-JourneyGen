@@ -97,3 +97,61 @@ def test_comparison_finds_what_changed_and_which_scenarios_it_touches(tmp_path):
     with gzip.open(tmp_path / "x.gz", "wt", encoding="utf-8") as f:
         json.dump(new, f)
     assert catalogue_changes.load(str(tmp_path / "x.gz"))["retrieved"] == "2099-01-01"
+
+
+def test_a_list_that_timed_out_is_fetched_again(tmp_path, monkeypatch):
+    calls = fake_mitos(monkeypatch)
+    rows = build_catalogue._paged
+
+    def offline(endpoint, limit):
+        raise TimeoutError("the first page timed out")
+
+    monkeypatch.setattr(build_catalogue, "_paged", offline)
+    with pytest.raises(TimeoutError):
+        build_catalogue.download(str(tmp_path))
+    monkeypatch.setattr(build_catalogue, "_paged", rows)
+    assert build_catalogue.download(str(tmp_path)) == []        # nothing half-written kept
+    assert sorted(calls) == ["1", "2", "3"]
+
+
+def test_a_cache_file_left_empty_is_fetched_again(tmp_path, monkeypatch):
+    calls = fake_mitos(monkeypatch)
+    (tmp_path / "proc").mkdir()
+    (tmp_path / "list.json").write_text("", encoding="utf-8")   # an older, interrupted run
+    (tmp_path / "proc" / "2.json").write_text("", encoding="utf-8")
+    assert build_catalogue.download(str(tmp_path)) == []
+    assert sorted(calls) == ["1", "2", "3"]
+    assert len(build_catalogue.build(str(tmp_path))["procedures"]) == 3
+
+
+def test_a_change_of_english_only_is_reported():
+    old = catalogue_changes.load(os.path.join(ROOT, "catalogue.json.gz"))
+    raw = old["procedures"]["100201"]["steps"][0]["title"]
+    new = copy.deepcopy(old)
+    new["official_en"][raw] = "Revised English activity"
+    r = catalogue_changes.compare(old, new)
+    assert r["any"] and not r["changed"]
+    assert "100201" in {x["id"] for x in r["translated"]}
+    assert "English" in catalogue_changes.markdown(r)
+
+
+def test_the_same_cache_gives_the_same_english_in_any_file_order(tmp_path, monkeypatch):
+    # Two procedures translate the same Greek step two ways; the file order
+    # of the cache must not decide which one the catalogue keeps.
+    for sub in ("proc", "proc_en"):
+        (tmp_path / sub).mkdir()
+        for pid in ("1", "2", "3"):
+            title = "Κοινό" if sub == "proc" else {"1": "Receipt", "2": "Received",
+                                                   "3": "Received"}[pid]
+            raw = {"id": pid, "title": {"el": "Δοκιμή"}, "metadata": {
+                "process": {}, "process_steps": [{"step_num_id": 1, "step_title": title}]}}
+            (tmp_path / sub / (pid + ".json")).write_text(json.dumps(raw), encoding="utf-8")
+    (tmp_path / "orgs.json").write_text("[]", encoding="utf-8")
+    listdir = build_catalogue.os.listdir
+
+    def built(reverse):
+        monkeypatch.setattr(build_catalogue.os, "listdir",
+                            lambda p: sorted(listdir(p), reverse=reverse))
+        return build_catalogue.build(str(tmp_path))["official_en"]
+
+    assert built(False) == built(True) == {"Κοινό": "Received"}  # the more common one

@@ -41,11 +41,15 @@ jobs:
         run: python catalogue_changes.py "$RUNNER_TEMP/old.json.gz" catalogue.json.gz
 
       - name: Check that the bundled scenarios still generate
+        # A scenario broken by MITOS should not hold back the catalogue; the
+        # last step opens an issue about it instead.
+        id: smoke
         if: steps.diff.outputs.changed == 'true'
         continue-on-error: true
         run: python generate.py --citizens 200 --out "$RUNNER_TEMP/smoke"
 
       - name: Commit and tag
+        id: commit
         if: steps.diff.outputs.changed == 'true'
         env:
           SUMMARY: ${{ steps.diff.outputs.summary }}
@@ -56,16 +60,17 @@ jobs:
           git add catalogue.json.gz catalogue_changes.json CATALOGUE_CHANGES.md
           git commit -m "Catalogue refresh $DATE: $SUMMARY"
           git tag -f "catalogue-$DATE"
-          git push origin HEAD
+          # the tag first: if main then fails, a rerun still finds the change
+          # and moves the tag to its own commit
           git push -f origin "catalogue-$DATE"
+          git push origin HEAD
 
       - name: Carry the catalogue to the deployed app
         # The deployed app watches the release branch, which otherwise moves
         # only with a release. It should still follow the latest catalogue.
-        if: steps.diff.outputs.changed == 'true'
-        env:
-          SUMMARY: ${{ steps.diff.outputs.summary }}
-          DATE: ${{ steps.diff.outputs.date }}
+        # This runs even when MITOS is unchanged, so that a rerun after a
+        # failed push brings the release branch up to the catalogue on main.
+        id: carry
         run: |
           if ! git ls-remote --exit-code --heads origin release > /dev/null; then
             echo "There is no release branch yet; nothing is deployed."
@@ -78,7 +83,9 @@ jobs:
           if git diff --cached --quiet; then
             echo "The release branch already has this catalogue."
           else
-            git commit -m "Catalogue refresh $DATE: $SUMMARY"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Catalogue of main ($(git log -1 --format=%s "$REFRESHED"))"
             git push origin release
           fi
 
@@ -88,15 +95,33 @@ jobs:
 
       - name: Report a failed refresh
         # A scheduled failure is easy to miss: say so where it will be seen,
-        # in one open issue that each later failure comments on.
-        if: failure()
+        # in one open issue that each later failure comments on, and say how
+        # far the refresh got.
+        if: failure() || steps.smoke.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMITTED: ${{ steps.commit.outcome }}
+          CARRIED: ${{ steps.carry.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
         run: |
           TITLE="The monthly MITOS catalogue refresh failed"
           OPEN=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
-          BODY="The refresh of $(date -u +%Y-%m-%d) failed: $RUN. The catalogue in the repository and in the deployed app is unchanged."
+          if [ "$COMMITTED" = "skipped" ] && [ "$CARRIED" = "failure" ]; then
+            WHERE="MITOS is unchanged, but the catalogue of main could not be carried to the release branch, so the deployed app may still have an older one. Run the workflow again."
+          elif [ "$COMMITTED" = "failure" ]; then
+            WHERE="Committing or pushing the new catalogue failed, so main and the deployed app still have the previous one (a tag may exist without it). Run the workflow again."
+          elif [ "$COMMITTED" != "success" ]; then
+            WHERE="The catalogue in the repository and in the deployed app is unchanged."
+          elif [ "$CARRIED" != "success" ]; then
+            WHERE="The new catalogue is on main and tagged, but did not reach the release branch, so the deployed app still has the previous one. Run the workflow again: it carries the catalogue of main to the release branch."
+          else
+            WHERE="The new catalogue is on main, tagged and in the deployed app."
+          fi
+          if [ "$SMOKE" = "failure" ]; then
+            WHERE="$WHERE The bundled scenarios no longer generate with it: see CATALOGUE_CHANGES.md for the procedures that changed."
+          fi
+          BODY="The refresh of $(date -u +%Y-%m-%d) needs attention: $RUN. $WHERE"
           if [ -n "$OPEN" ]; then
             gh issue comment "$OPEN" --body "$BODY"
           else

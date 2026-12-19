@@ -267,11 +267,10 @@ def test_without_a_likelihood_a_service_is_requested_again_in_a_later_life_event
 def test_a_service_already_obtained_is_not_requested_again_when_its_likelihood_is_zero():
     gen = retirees(**{PENSION: 0.0})
     for requests in pension_requests(gen).values():
-        obtained = next((k for k, r in enumerate(requests) if r["outcome"] == "completed"), None)
-        if obtained is None:
-            continue
-        first = requests[obtained]["episode"]["id"]
-        assert all(r["episode"]["id"] == first for r in requests[obtained:])
+        for r in requests:
+            # nothing the citizen had obtained in another life event when this one happened
+            assert not any(o["outcome"] == "completed" and o["episode"] is not r["episode"]
+                           and o["end"] <= r["episode"]["trigger"] for o in requests), r
     counts = gen.life_event_counts()["retirement"]
     assert counts["not requested again"] > 0
     assert counts["triggers"] >= counts["episodes"] > 0
@@ -322,3 +321,74 @@ def test_the_bundled_repeat_file_reads_and_explains_every_value():
     for pid, entry in repeats.items():
         assert 0 <= entry["repeat"] <= 1 and entry["why"].strip(), pid
         assert pid in CAT.procedures, pid
+
+
+# -- when a service counts as obtained before ----------------------------------
+def one_pension_generator(**behaviour):
+    """A generator with no evidence, abandonment, failure or retry, and the
+    pension never requested again: each request is one completed instance."""
+    cfg = copy.deepcopy(BUNDLED)
+    cfg["repeats"] = {PENSION: {"repeat": 0.0}}
+    cfg["behaviour"].update(dict(evidence_depth=0, abandon_probability=0, max_attempts=1,
+                                 negative_branch_weight=0), **behaviour)
+    citizen = dict(id="C1", age="60-74", digital=0, region="R", held=[], obtained=set())
+    return g.Generator(CAT, cfg, 1), citizen
+
+
+def pension_life_event(key, delay):
+    return {"id": key, "procedures": [{"id": PENSION, "p": 1, "delay_days": [delay, delay]}]}
+
+
+def test_a_service_completed_later_does_not_stop_a_request_made_before():
+    # Life event A on 1 January waits 180 days; B on 2 January does not wait.
+    # On 2 January the citizen has not even applied for A's pension.
+    gen, citizen = one_pension_generator()
+    gen.episode(citizen, pension_life_event("A", 180), dt.datetime(2025, 1, 1))
+    gen.episode(citizen, pension_life_event("B", 0), dt.datetime(2025, 1, 2))
+    assert [i["episode"]["scenario"] for i in gen.instances] == ["A", "B"]
+    assert gen.not_again == {}
+
+
+def test_a_service_completed_before_a_life_event_stops_its_request():
+    gen, citizen = one_pension_generator()
+    gen.episode(citizen, pension_life_event("A", 0), dt.datetime(2025, 1, 1))
+    gen.episode(citizen, pension_life_event("B", 0), dt.datetime(2025, 6, 1))
+    assert [i["episode"]["scenario"] for i in gen.instances] == ["A"]
+    assert gen.not_again == {"B": 1}
+
+
+def test_a_service_obtained_as_evidence_counts_in_a_later_life_event():
+    birth, authorization = "106576", "621658"
+    cfg = copy.deepcopy(BUNDLED)
+    cfg["repeats"] = {authorization: {"repeat": 0.0}}
+    cfg["behaviour"].update(evidence_depth=1, abandon_probability=0, max_attempts=1,
+                            negative_branch_weight=0)
+    gen = g.Generator(CAT, cfg, 1)
+    citizen = dict(id="C1", age="30-44", digital=1, region="R", held=[], obtained=set())
+    for pid, year in [(birth, 2024), (authorization, 2025)]:
+        gen.episode(citizen, dict(id=pid, procedures=[dict(id=pid, p=1, delay_days=[0, 0])],
+                                  evidence={authorization: 1}), dt.datetime(year, 1, 1))
+    services = [i for i in gen.instances if i["pid"] == authorization]
+    assert [(i["role"], i["outcome"]) for i in services] == [("evidence", "completed")]
+    assert services[0]["end"] < dt.datetime(2025, 1, 1)
+
+
+def test_a_repeat_likelihood_the_generator_cannot_read_is_refused_by_the_check():
+    cfg = copy.deepcopy(BUNDLED)
+    for wrong in (0.5, {"likelihood": 0.5}, {"repeat": "half"}):
+        cfg["repeats"] = {PENSION: wrong}
+        problems = g.check(CAT, cfg)
+        assert any(PENSION in p and '{"repeat":' in p for p in problems), wrong
+
+
+def test_an_explicit_scenarios_file_without_likelihoods_runs_without_them():
+    bundled = os.path.join(ROOT, "scenarios.json")
+    repeats = os.path.join(ROOT, "repeats.json")
+    legacy = copy.deepcopy(BUNDLED)
+    assert g.repeats_for(legacy, None, None, False) == (g.load_repeats(repeats), "repeats.json")
+    assert g.repeats_for(legacy, bundled, None, False) == ({}, "none")
+    assert g.repeats_for(legacy, bundled, repeats, False)[1] == "repeats.json"
+    saved = dict(legacy, repeats={PENSION: {"repeat": 0.2}})
+    assert g.repeats_for(saved, "project.json", None, False) == (saved["repeats"],
+                                                                 "in project.json")
+    assert g.repeats_for(saved, "project.json", None, True) == ({}, "none")

@@ -105,8 +105,14 @@ MUTANTS = [
      "the diagram draws steps no request can reach as part of the flow"),
     ("charts.py", "until = max(row[\"end\"], row[\"start\"] + reach)", "until = row[\"end\"]",
      "requests too close to tell apart are drawn on top of each other"),
-    ("generate.py", "return likelihood >= 1.0 or self.rng.random() < likelihood", "return True",
+    ("generate.py", "        return self.rng.random() < likelihood", "        return True",
      "a service obtained before is always requested again"),
+    ("generate.py", "and inst[\"episode\"] is not ep and inst[\"end\"] <= when",
+     "and inst[\"episode\"] is not ep",
+     "a service completed after a life event stops the request it makes"),
+    ("generate.py", "return any(inst[\"pid\"] == pid and inst[\"episode\"] is not None",
+     "return any(inst[\"pid\"] == pid and inst[\"role\"] == \"goal\"",
+     "a service obtained as evidence does not count as obtained"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

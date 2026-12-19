@@ -453,7 +453,14 @@ def test_inspect_tells_a_retry_from_another_service_and_another_life_event():
     at, _ = default_citizen_timeline()
     table = timeline_table(at)
     assert {"Attempt", "Role"} <= set(table.columns)
-    assert any("retry" in c.value and "separate life events" in c.value for c in at.caption)
+    said = [c.value for c in at.caption if "retry" in c.value]
+    assert len(said) == 1 and "Each row is one episode" in said[0] and "reused" in said[0]
+    # by service, a row is the service itself: the explanation says so
+    next(r for r in at.radio if r.label == "Rows of the timeline").set_value(
+        "One per service").run()
+    said = [c.value for c in at.caption if "retry" in c.value]
+    assert len(said) == 1 and "Each row is one service" in said[0]
+    assert "same episode" in said[0] and "different services in one row" not in said[0]
 
 
 def test_inspect_counts_the_life_events_drawn_and_those_left_without_a_request():
@@ -464,3 +471,19 @@ def test_inspect_counts_the_life_events_drawn_and_those_left_without_a_request()
     assert {"drawn", "with requests", "not requested again"} <= set(counts.columns)
     row = counts.loc["Retiring from work"]
     assert row["drawn"] >= row["with requests"] and row["not requested again"] > 0
+
+
+def test_a_refresh_that_mitos_does_not_answer_says_what_to_do(tmp_path, monkeypatch):
+    import build_catalogue
+
+    def offline(cache, progress=None):
+        raise TimeoutError("the list of procedures timed out")
+
+    monkeypatch.setattr(build_catalogue, "download", offline)
+    monkeypatch.setenv("MITOS_CACHE", str(tmp_path))
+    monkeypatch.setenv("MITOS_ALLOW_REFRESH", "1")
+    at = go(start(), "Catalogue")
+    button(at, "Refresh").click().run()
+    assert not at.exception, at.exception
+    said = " ".join(e.value for e in at.error)
+    assert "not changed" in said and "Refresh again" in said

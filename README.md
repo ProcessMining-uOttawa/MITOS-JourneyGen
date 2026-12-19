@@ -90,7 +90,7 @@ python bundles.py out/ --journeys out/journeys_hawkes.csv
 
 | Command | What it does | Main options |
 |---|---|---|
-| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both`, `--gzip`, `--lang en\|el\|both`, `--repeats` (`repeats.json`), `--no-repeats`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
+| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both`, `--gzip`, `--lang en\|el\|both`, `--repeats` (`repeats.json` with the bundled scenarios), `--no-repeats`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
 | `bundles.py FOLDER` | From journeys to an answer: the journey-level log for PM4Py-UCM and the ranked integration opportunities | `--journeys` (a method's journeys; the true episodes otherwise), `--min-size` (2), `--no-register` |
 | `prototype/discover.py FOLDER` | Journeys by a delay mixture per pair of services | `--link-at` (0.5) |
 | `prototype/hawkes.py FOLDER` | Journeys by a Hawkes process | `--verbose` |
@@ -354,6 +354,13 @@ a first old-age pension. `repeats.json` says, per service, how likely a citizen
 who already obtained it in an earlier life event requests it again: 0 never, 1
 every time.
 
+- **When a service counts as obtained.** A request of it, as the goal of a
+  life event or as evidence for another request, that was completed in
+  another life event by the moment this one happens. Life events are
+  simulated in the order they happen, so a request still under way, or one
+  that ends later, never stops a request; background use does not count. A
+  goal request is the only one left out: evidence follows its own reuse rule.
+
 - **Only what is known.** A service that is not listed is requested again
   every time, as before this file existed, so values can be added one service
   at a time and a catalogue refresh needs nothing. Each entry says why.
@@ -369,11 +376,20 @@ every time.
   of a scenario's procedures; on the command line, `--repeats FILE`, or
   `--no-repeats` to give the log that a configuration gave before this file
   existed. A project saved from the app carries its values.
+- **Older configurations.** The bundled scenarios run with `repeats.json`. A
+  scenarios file or project saved without likelihoods runs without them, in
+  the app and with `--scenarios`, so it gives the log it gave before; add
+  `--repeats repeats.json` to apply the bundled values to it. The manifest
+  records which applied.
+- **What a request left out means.** The count in the manifest and in
+  Inspect is of requests, not life events: one life event can leave out one
+  request and make others, and a likelihood of 0 still lets a citizen whose
+  earlier request failed try again in a later life event.
 
 ## The catalogue
 
-`catalogue.json.gz` is a snapshot of all 4,416 published MITOS procedures,
-reduced to what the generator needs: titles, owner, life events, the two step
+`catalogue.json.gz` is a snapshot of all the published MITOS procedures (4,438
+in the snapshot of 2026-12-19), reduced to what the generator needs: titles, owner, life events, the two step
 trees (counter and digital) and the evidence links. Any of them can be used in
 a scenario.
 
@@ -383,7 +399,12 @@ A scheduled job (`.github/workflows/refresh-catalogue.yml`) downloads all of
 MITOS again on the first of every month, compares the result with the catalogue in the
 repository and commits the new one only when its content differs. It writes
 what changed to `CATALOGUE_CHANGES.md` and `catalogue_changes.json`: new,
-withdrawn and changed procedures, and which bundled scenarios are affected.
+withdrawn and changed procedures, which bundled scenarios are affected, and,
+counted apart, the procedures whose English step names changed without the
+procedure changing: a log made afterwards does not use the same labels.
+When two procedures translate the same Greek step differently, the more
+frequent English wins, and of equally frequent ones that of the lower
+procedure id, so the same download always gives the same catalogue.
 
 The comparison is on content, not dates. MITOS's own update dates and its
 change feed are dominated by automated bulk edits (every procedure showed an
@@ -392,10 +413,19 @@ whether a procedure really changed.
 
 The generator and the app always use the latest catalogue. A scenario that
 names a procedure MITOS has withdrawn is reported and must be fixed before a
-log can be generated. Each refresh is tagged `catalogue-<date>`; check that tag
-out to reproduce a dataset made with an earlier catalogue, whose date is in the
-dataset's `manifest.json`. The dataset in `out/` was made with the catalogue of
-2026-11-16.
+log can be generated. Each refresh is tagged `catalogue-<date>`, and a
+dataset's `manifest.json` gives the date of the catalogue it was made with. To
+reproduce it, keep the generator, `scenarios.json` and `repeats.json` of the
+release that made it and restore only the catalogue file from that tag:
+
+```bash
+git show catalogue-2026-11-16:catalogue.json.gz > old.json.gz
+python generate.py --catalogue old.json.gz --out again/
+```
+
+Checking out the whole tag instead gives the generator as it was on that
+date, which may lack later features. The dataset in `out/` was made with the
+catalogue of 2026-11-16.
 
 To refresh by hand:
 
@@ -496,7 +526,7 @@ Three checks judge the tests themselves, described in
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
 - **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 38
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 40
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a
