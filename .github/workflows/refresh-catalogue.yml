@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  issues: write     # to report a refresh that failed
 
 concurrency:
   group: refresh-catalogue
@@ -22,9 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -84,3 +85,20 @@ jobs:
       - name: Nothing changed
         if: steps.diff.outputs.changed != 'true'
         run: echo "MITOS content is unchanged; the catalogue in the repository stays."
+
+      - name: Report a failed refresh
+        # A scheduled failure is easy to miss: say so where it will be seen,
+        # in one open issue that each later failure comments on.
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="The monthly MITOS catalogue refresh failed"
+          OPEN=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          BODY="The refresh of $(date -u +%Y-%m-%d) failed: $RUN. The catalogue in the repository and in the deployed app is unchanged."
+          if [ -n "$OPEN" ]; then
+            gh issue comment "$OPEN" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
