@@ -4,6 +4,54 @@ What changed in each release of MITOS-JourneyGen, newest first. Changes to the
 MITOS catalogue itself are in [CATALOGUE_CHANGES.md](CATALOGUE_CHANGES.md) once
 a monthly refresh has found any.
 
+## 1.1.0 - 2026-12-19
+
+Changes asked for by the reviewers of the demo paper, with fixes from two
+reviews of them. **Generated logs are unchanged**: the same seed gives the
+log that 1.0.1 gave, and `out/` holds the same events.
+
+**Process models**
+
+- A procedure is shown as a process model in the Catalogue view (*Look up a
+  procedure*) and the Scenarios view: its steps in BPMN notation, a task per
+  step with who performs it, a gateway where there is a choice, failure
+  branches marked *unsuccessful*, and steps that no request can reach set
+  apart. The diagram is the flow the generator follows (`diagram.py`).
+- A link opens the BPMN diagram MITOS draws for the same procedure, with the
+  documents each step needs.
+
+**Inspect**
+
+- How long an episode lasts is a box plot per life event.
+- One citizen's timeline has a row per true episode: requests at their real
+  times, close ones stacked, a diamond at each life event, and a reused
+  request drawn paler in the row of the episode that reused it. The earlier
+  row per service is one click away, also with real times.
+- *The timeline as a table* lists every mark in a table that a keyboard and
+  a screen reader can go through.
+
+**Scores**
+
+- *Shared precision*, beside *shared found*: of the instances a method puts
+  in two journeys, the share that are truly shared. The register variants
+  find shared instances by flagging many: on the default dataset 2 to 8 in
+  100 of their flags are right.
+- A log with no shared instance is scored without error.
+- The headings of the score table take two lines instead of being cut.
+
+**Data and documentation**
+
+- The default dataset includes `events.xes.gz` beside `events.csv`.
+- A glossary maps the tool's words to process mining terms. The app and the
+  README say that the ground truth is true by construction, that a scenario
+  label names a life event while the log records the procedures that follow
+  it, and what background use is.
+
+**Tests**
+
+- 165 test cases (136 in 1.0.1), each new one checked to fail before its
+  change; 37 planted bugs, all caught.
+
 ## 1.0.1 - 2026-12-15
 
 Fixes from two external reviews of 1.0.0 (code, tests, documentation and

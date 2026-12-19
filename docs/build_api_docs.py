@@ -15,7 +15,7 @@ import pdoc.render
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-MODULES = ["generate", "build_catalogue", "catalogue_changes", "bundles", "diagram",
+MODULES = ["generate", "build_catalogue", "catalogue_changes", "bundles", "diagram", "charts",
            "discover", "hawkes", "latent", "register", "score"]
 
 
