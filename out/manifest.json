@@ -7,7 +7,8 @@
   "lang": "en",
   "rate_scale": 1.0,
   "format": "both",
-  "scenarios": "scenarios.json"
+  "scenarios": "scenarios.json",
+  "repeats": "repeats.json"
  },
  "log_files": [
   "events.csv",
@@ -18,31 +19,73 @@
   "licence": "CC BY-SA 4.0",
   "retrieved": "2026-11-16"
  },
- "citizens": 1765,
- "instances": 10290,
- "events": 75064,
+ "citizens": 1757,
+ "instances": 10688,
+ "events": 77766,
  "services": 55,
- "episodes": 955,
+ "episodes": 948,
  "episodes_by_scenario": {
-  "death_of_relative": 138,
-  "birth_of_child": 68,
-  "marriage": 63,
-  "retirement": 79,
-  "job_loss": 134,
-  "moving_home": 133,
-  "starting_university": 49,
-  "passport": 291
+  "death_of_relative": 154,
+  "birth_of_child": 70,
+  "marriage": 70,
+  "retirement": 71,
+  "job_loss": 139,
+  "moving_home": 134,
+  "starting_university": 44,
+  "passport": 266
+ },
+ "life_events": {
+  "death_of_relative": {
+   "triggers": 154,
+   "episodes": 154,
+   "not requested again": 0
+  },
+  "birth_of_child": {
+   "triggers": 70,
+   "episodes": 70,
+   "not requested again": 0
+  },
+  "marriage": {
+   "triggers": 70,
+   "episodes": 70,
+   "not requested again": 0
+  },
+  "retirement": {
+   "triggers": 76,
+   "episodes": 71,
+   "not requested again": 5
+  },
+  "job_loss": {
+   "triggers": 144,
+   "episodes": 139,
+   "not requested again": 0
+  },
+  "moving_home": {
+   "triggers": 144,
+   "episodes": 134,
+   "not requested again": 0
+  },
+  "starting_university": {
+   "triggers": 46,
+   "episodes": 44,
+   "not requested again": 2
+  },
+  "passport": {
+   "triggers": 266,
+   "episodes": 266,
+   "not requested again": 0
+  }
  },
  "instances_by_origin": {
-  "scenario": 4522,
-  "background": 5768
+  "scenario": 4788,
+  "background": 5900
  },
  "outcomes": {
-  "completed": 9244,
-  "unsuccessful": 594,
-  "abandoned": 452
+  "completed": 9560,
+  "unsuccessful": 657,
+  "abandoned": 471
  },
- "instances_shared_between_episodes": 8,
- "background_instances_reused_by_an_episode": 18,
+ "instances_shared_between_episodes": 7,
+ "background_instances_reused_by_an_episode": 19,
  "labels_left_in_greek": 0
 }

@@ -192,6 +192,7 @@ def test_the_same_seed_gives_the_same_log_as_the_command_line(tmp_path):
                       os.path.join(ROOT, "translations_en.json"))
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
+    cfg["repeats"] = g.load_repeats(os.path.join(ROOT, "repeats.json"))   # as the command line
     run = g.Generator(cat, cfg, 1)
     run.run(200)
     run.write(str(tmp_path), "en", {})
@@ -319,41 +320,54 @@ def test_the_timeline_by_episode_shows_real_intervals_life_events_and_reuse():
     assert "overlap" not in rows.help
 
 
+def timeline_table(at):
+    """The timeline as a table, with its row header as a column."""
+    return next(t.value for t in at.table if "Request" in t.value.columns).reset_index()
+
+
 def default_citizen_timeline(view=None):
-    """Inspect on the default log, on the citizen whose photo three episodes share."""
+    """Inspect on the default log, on a citizen one of whose requests another
+    episode reused; returns the app and that request's truth row."""
     at = go(start(), "Generate")
     button(at, "Generate").click().run()
-    go(at, "Inspect")
-    next(b for b in at.selectbox if b.label == "Citizen").set_value("C81629556").run()
+    inst = at.session_state["result"]["inst"]
+    # the options are shown as "C12345678: 3 episodes, 20 instances"
+    shown = {o.split(":")[0] for o in next(b for b in go(at, "Inspect").selectbox
+                                           if b.label == "Citizen").options}
+    reused = inst[(inst.episode_id != "") & (inst.shared_with != "")
+                  & inst.citizen_id.isin(shown)].iloc[0]
+    next(b for b in at.selectbox if b.label == "Citizen").set_value(reused.citizen_id).run()
     if view:
         next(r for r in at.radio if r.label == "Rows of the timeline").set_value(view).run()
     assert not at.exception, at.exception
-    return at
+    return at, reused
 
 
 def test_the_timeline_is_also_a_table_that_tells_the_copies_of_a_reused_request_apart():
-    at = default_citizen_timeline()
-    table = at.table[0].value.reset_index()        # Row is the row header
+    at, reused = default_citizen_timeline()
+    table = timeline_table(at)
     assert {"Row", "Request", "Service", "Start", "End", "In this row"} <= set(table.columns)
-    photo = table[table.Request == "S0003446"]            # requested once, reused twice
-    assert len(photo) == 3 and photo.Row.nunique() == 3
-    assert sorted(photo["In this row"]) == ["requested here", "reused here", "reused here"]
-    assert photo[photo["In this row"] == "requested here"].Row.iloc[0].startswith("E000476")
-    assert {row.split(":")[0] for row in photo.Row} == {"E000476", "E000478", "E000479"}
+    others = reused.shared_with.split(";")
+    copies = table[table.Request == reused.case_id]        # one line per episode it serves
+    assert len(copies) == 1 + len(others) and copies.Row.nunique() == len(copies)
+    assert sorted(copies["In this row"]) == ["requested here"] + ["reused here"] * len(others)
+    own = copies[copies["In this row"] == "requested here"].Row.iloc[0]
+    assert own.startswith(reused.episode_id)
+    assert {row.split(":")[0] for row in copies.Row} == {reused.episode_id, *others}
     # every copy carries the real times, to the second
-    assert set(photo.Start) == {"2024-09-16 10:52:27"} and set(photo.End) == {"2024-09-16 10:57:02"}
+    assert set(copies.Start) == {reused.start} and set(copies.End) == {reused.end}
     # and each mark of the chart names its row
     lanes = next(str(s) for s in inspect_charts(at) if "'top'" in str(s))
     assert "'field': 'lane'" in lanes
 
 
 def test_the_timeline_by_service_draws_real_intervals_too():
-    at = default_citizen_timeline("One per service")
+    at, _ = default_citizen_timeline("One per service")
     chart = next(str(s) for s in inspect_charts(at) if "'service'" in str(s) and "'top'" not in str(s))
     assert "shown_end" not in chart          # a request of four minutes is not drawn days wide
     assert "'x2': {'field': 'end'" in chart and "'tick'" in chart
     assert "%H:%M:%S" in chart
-    table = at.table[0].value.reset_index()        # Row is the row header
+    table = timeline_table(at)
     assert len(table) == table.Request.nunique()          # one row per request in this view
     assert any("tick" in c.value for c in at.caption)
 
@@ -408,3 +422,45 @@ def test_the_score_view_defines_shared_instances_as_the_scorer_does():
     button(at, "Register only").click().run()
     card = next(m for m in at.metric if m.label == "Most shared instances found")
     assert "background" in card.help
+
+
+def test_repeat_likelihoods_are_shown_edited_and_kept_with_a_project():
+    at = go(start(), "Scenarios")
+    assert at.session_state["cfg"]["repeats"]["466053"]["repeat"] == 0.05     # the bundled file
+    retirement = next(i for i, s in enumerate(at.session_state["cfg"]["scenarios"])
+                      if s["id"] == "retirement")
+    next(b for b in at.selectbox if b.label == "Pick a life event to read or edit").set_value(
+        retirement).run()
+    assert any("requests it again 5% of the time" in m.value for m in at.markdown)
+    # "Save project" writes the configuration, likelihoods included; read back:
+    box = next(w for w in at.sidebar.file_uploader if w.label == "Load project")
+    project = {"mitos_journeygen_project": 1, "config": at.session_state["cfg"]}
+    box.set_value(("mine.json", json.dumps(project).encode(), "application/json")).run()
+    assert at.session_state["cfg"]["repeats"]["466053"]["repeat"] == 0.05
+
+
+def test_a_project_saved_without_repeat_likelihoods_keeps_none():
+    at = start()
+    project = {"mitos_journeygen_project": 1,
+               "config": {k: v for k, v in at.session_state["cfg"].items() if k != "repeats"}}
+    box = next(w for w in at.sidebar.file_uploader if w.label == "Load project")
+    box.set_value(("old.json", json.dumps(project).encode(), "application/json")).run()
+    assert not at.exception, at.exception
+    assert at.session_state["cfg"]["repeats"] == {}
+
+
+def test_inspect_tells_a_retry_from_another_service_and_another_life_event():
+    at, _ = default_citizen_timeline()
+    table = timeline_table(at)
+    assert {"Attempt", "Role"} <= set(table.columns)
+    assert any("retry" in c.value and "separate life events" in c.value for c in at.caption)
+
+
+def test_inspect_counts_the_life_events_drawn_and_those_left_without_a_request():
+    at = go(start(), "Generate")
+    button(at, "Generate").click().run()
+    go(at, "Inspect")
+    counts = next(t.value for t in at.table if "drawn" in " ".join(map(str, t.value.columns)))
+    assert {"drawn", "with requests", "not requested again"} <= set(counts.columns)
+    row = counts.loc["Retiring from work"]
+    assert row["drawn"] >= row["with requests"] and row["not requested again"] > 0

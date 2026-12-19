@@ -233,3 +233,92 @@ def test_the_synthetic_refusal_step_has_an_english_label():
     assert g.REFUSAL["title"] not in CAT.untranslated
     assert g.Catalogue(os.path.join(ROOT, "catalogue.json.gz"), None).en(
         g.REFUSAL["title"]).endswith("(synthetic step)")
+
+
+# -- repeats: a service a citizen already obtained, requested again --------------
+PENSION = "466053"          # Granting of basic old-age pension (private-sector employees)
+
+
+def retirees(**repeats):
+    """A run in which citizens of 60-74 retire often, so that some retire twice."""
+    cfg = copy.deepcopy(BUNDLED)
+    cfg["repeats"] = {pid: {"repeat": p} for pid, p in repeats.items()}
+    gen = g.Generator(CAT, cfg, 7, rate_scale=8)
+    gen.run(800)
+    return gen
+
+
+def pension_requests(gen):
+    """Per citizen, the scenario requests of the pension, in time order."""
+    out: dict = {}
+    for i in sorted(gen.instances, key=lambda i: i["start"]):
+        if i["pid"] == PENSION and i["role"] == "goal":
+            out.setdefault(i["citizen"]["id"], []).append(i)
+    return out
+
+
+def test_without_a_likelihood_a_service_is_requested_again_in_a_later_life_event():
+    again = [rs for rs in pension_requests(retirees()).values()
+             if any(r["outcome"] == "completed" for r in rs[:-1])
+             and len({r["episode"]["id"] for r in rs}) > 1]
+    assert again                       # today's behaviour: some citizens retire twice
+
+
+def test_a_service_already_obtained_is_not_requested_again_when_its_likelihood_is_zero():
+    gen = retirees(**{PENSION: 0.0})
+    for requests in pension_requests(gen).values():
+        obtained = next((k for k, r in enumerate(requests) if r["outcome"] == "completed"), None)
+        if obtained is None:
+            continue
+        first = requests[obtained]["episode"]["id"]
+        assert all(r["episode"]["id"] == first for r in requests[obtained:])
+    counts = gen.life_event_counts()["retirement"]
+    assert counts["not requested again"] > 0
+    assert counts["triggers"] >= counts["episodes"] > 0
+
+
+def test_a_likelihood_between_zero_and_one_lets_some_citizens_request_again():
+    gen = retirees(**{PENSION: 0.5})
+    counts = gen.life_event_counts()["retirement"]
+    requested_again = sum(len({r["episode"]["id"] for r in rs if r["outcome"] == "completed"}) - 1
+                          for rs in pension_requests(gen).values() if rs)
+    assert counts["not requested again"] > 0 and requested_again > 0
+
+
+def test_a_retry_inside_one_life_event_is_not_a_repeat():
+    gen = retirees(**{PENSION: 0.0})
+    retried = [i for i in gen.instances if i["pid"] == PENSION and i["attempt"] > 1]
+    assert retried                     # an abandoned or refused request is still retried
+    assert all(i["episode"] is not None for i in retried)
+
+
+def test_the_services_of_one_life_event_are_not_repeats_of_each_other():
+    births = [p["id"] for s in BUNDLED["scenarios"] if s["id"] == "birth_of_child"
+              for p in s["procedures"]]
+    gen = g.Generator(CAT, dict(copy.deepcopy(BUNDLED),
+                                repeats={pid: {"repeat": 0.0} for pid in births}), 3)
+    gen.run(1500)
+    per_episode: dict = {}
+    for i in gen.instances:
+        if i["episode"] and i["episode"]["scenario"] == "birth_of_child" and i["role"] == "goal":
+            per_episode.setdefault(i["episode"]["id"], set()).add(i["pid"])
+    assert max(len(s) for s in per_episode.values()) >= 3
+
+
+def test_repeat_likelihoods_are_checked():
+    cfg = copy.deepcopy(BUNDLED)
+    cfg["repeats"] = {PENSION: {"repeat": 1.5}}
+    assert any("repeat" in p and PENSION in p for p in g.check(CAT, cfg))
+    cfg["repeats"] = {"not-an-id": {"repeat": 0.5}}
+    assert any("not-an-id" in p for p in g.check(CAT, cfg))
+    cfg["repeats"] = {"99999999": {"repeat": 0.5}}          # not (or no longer) in MITOS
+    assert not g.check(CAT, cfg)
+    assert any("99999999" in r["text"] for r in g.review(CAT, cfg, 1000))
+
+
+def test_the_bundled_repeat_file_reads_and_explains_every_value():
+    repeats = g.load_repeats(os.path.join(ROOT, "repeats.json"))
+    assert repeats and PENSION in repeats
+    for pid, entry in repeats.items():
+        assert 0 <= entry["repeat"] <= 1 and entry["why"].strip(), pid
+        assert pid in CAT.procedures, pid

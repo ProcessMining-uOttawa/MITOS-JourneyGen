@@ -105,6 +105,8 @@ MUTANTS = [
      "the diagram draws steps no request can reach as part of the flow"),
     ("charts.py", "until = max(row[\"end\"], row[\"start\"] + reach)", "until = row[\"end\"]",
      "requests too close to tell apart are drawn on top of each other"),
+    ("generate.py", "return likelihood >= 1.0 or self.rng.random() < likelihood", "return True",
+     "a service obtained before is always requested again"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

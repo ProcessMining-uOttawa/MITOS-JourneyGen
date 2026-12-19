@@ -90,7 +90,7 @@ python bundles.py out/ --journeys out/journeys_hawkes.csv
 
 | Command | What it does | Main options |
 |---|---|---|
-| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both`, `--gzip`, `--lang en\|el\|both`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
+| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both`, `--gzip`, `--lang en\|el\|both`, `--repeats` (`repeats.json`), `--no-repeats`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
 | `bundles.py FOLDER` | From journeys to an answer: the journey-level log for PM4Py-UCM and the ranked integration opportunities | `--journeys` (a method's journeys; the true episodes otherwise), `--min-size` (2), `--no-register` |
 | `prototype/discover.py FOLDER` | Journeys by a delay mixture per pair of services | `--link-at` (0.5) |
 | `prototype/hawkes.py FOLDER` | Journeys by a Hawkes process | `--verbose` |
@@ -201,11 +201,11 @@ your own machine and 5,000 when hosted, where the whole log is held in memory
 on a shared machine; set `MITOS_MAX_CITIZENS` to change that, or use the
 command line.
 
-With the defaults (2,000 citizens, seed 1) the log has 75,064 events in 10,290
-service instances of 55 services, used by 1,765 citizens (the others used no
-service in the window). 4,522 instances belong to 955 life-event episodes and
-5,768 are background. 26 instances serve more than one purpose: 8 belong to
-one episode and were reused by another, and 18 are background uses that an
+With the defaults (2,000 citizens, seed 1) the log has 77,766 events in 10,688
+service instances of 55 services, used by 1,757 citizens (the others used no
+service in the window). 4,788 instances belong to 948 life-event episodes and
+5,900 are background. 26 instances serve more than one purpose: 7 belong to
+one episode and were reused by another, and 19 are background uses that an
 episode later reused.
 
 `--rate-scale 4` multiplies every life-event rate. It is a stress test: the
@@ -222,6 +222,7 @@ shared.
 | Service instance | One citizen using one procedure once. It is the *case* of `events.csv`. The citizen is an attribute of the case. |
 | Life event | Something that happens to a citizen and makes them start several procedures. |
 | Scenario | The recipe for one kind of life event: its procedures, their chances, order and delays. Scenarios describe a population; they are not one citizen's history. |
+| Repeat likelihood | How likely a citizen who already obtained a service requests it again in a later life event, set per service in `repeats.json`. |
 | Episode | One life event of one citizen, with the service instances it caused. |
 | Background | Service instances generated independently of any life event: unrelated one-off uses of popular services. An episode can reuse one; the ground truth then assigns it to that episode as well. |
 | Evidence | A procedure that another requires, according to MITOS. |
@@ -236,7 +237,7 @@ shared.
 | `truth_instances.csv` | Ground truth per instance: which episode it belongs to, or background. |
 | `truth_episodes.csv` | Ground truth per episode: scenario, life-event time, span, services in order. |
 | `services.csv` | The services that occur, with their MITOS ids, Greek titles and links. |
-| `manifest.json` | Arguments, seed, counts and the date of the MITOS snapshot. |
+| `manifest.json` | Arguments, seed, counts and the date of the MITOS snapshot. `life_events` gives, by scenario, the life events drawn, those that left a request, and the requests left out because the citizen had obtained the service before. |
 
 The default dataset is included in `out/`, so it can be used without running
 anything. Its log is there twice: `events.csv`, and `events.xes.gz` with the
@@ -344,6 +345,30 @@ To add a scenario, look up the procedure ids on mitos.gov.gr, add a block, and
 run `--describe` to see the evidence that comes with it. MITOS sometimes lists
 evidence that applies only in special cases (a death certificate for a birth
 allowance); set its chance under `evidence` to lower or remove it.
+
+### Services requested again
+
+A life event can happen to a citizen more than once in the window, and its
+procedures then start again. That is right for a passport or a birth, not for
+a first old-age pension. `repeats.json` says, per service, how likely a citizen
+who already obtained it in an earlier life event requests it again: 0 never, 1
+every time.
+
+- **Only what is known.** A service that is not listed is requested again
+  every time, as before this file existed, so values can be added one service
+  at a time and a catalogue refresh needs nothing. Each entry says why.
+- **Bundled values.** The private-sector old-age pension is set at 5% (a
+  small value standing for second careers, such as the military or education,
+  that the scenario does not list) and the first-year registration at 10% (a
+  second degree). With them, the default log leaves out 5 second retirements
+  and 2 second registrations.
+- **Not a retry.** A request that failed or was abandoned is retried inside
+  its life event whatever the file says; services that wait for a skipped one
+  are skipped with it.
+- **Where to change it.** In the app, the column *again, if obtained before*
+  of a scenario's procedures; on the command line, `--repeats FILE`, or
+  `--no-repeats` to give the log that a configuration gave before this file
+  existed. A project saved from the app carries its values.
 
 ## The catalogue
 
@@ -471,7 +496,7 @@ Three checks judge the tests themselves, described in
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
 - **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 37
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 38
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a
@@ -542,18 +567,19 @@ other two.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Journeys clean |
 |---|---|---|---|---|---|
-| Mixture, overlapping | 85% | 94% | 89% | 84% | 80% |
-| Mixture, partition | 78% | 98% | 87% | 94% | 81% |
-| Hawkes, overlapping | 94% | 84% | 89% | 83% | 94% |
-| Hawkes, partition | 94% | 82% | 88% | 83% | 94% |
-| Latent, overlapping | 93% | 79% | 85% | 75% | 91% |
-| Latent, partition | 93% | 77% | 84% | 75% | 91% |
-| Best fixed gap (30 days) | 74% | 74% | 74% | 79% | 73% |
+| Mixture, overlapping | 82% | 93% | 87% | 82% | 78% |
+| Mixture, partition | 75% | 97% | 85% | 93% | 77% |
+| Hawkes, overlapping | 93% | 87% | 90% | 83% | 92% |
+| Hawkes, partition | 93% | 86% | 89% | 83% | 92% |
+| Latent, overlapping | 92% | 79% | 85% | 78% | 87% |
+| Latent, partition | 92% | 78% | 85% | 78% | 88% |
+| Best fixed gap (30 days) | 73% | 73% | 73% | 76% | 72% |
 
-On a 10,000-citizen log the latent model's 12 kinds include one for each of the
-eight scenarios, and more than 90% of its journeys fall in the kind of their
-scenario. On the default log, with 49 university episodes, that scenario gets
-no clear kind of its own: its journeys share kinds with other life events.
+On a 10,000-citizen log the latent model's 12 kinds include one for seven of
+the eight scenarios, and 94% of its journeys fall in the kind of their
+scenario. Starting university, the smallest scenario, shares its kinds with
+other life events there; whether a small scenario gets a kind of its own
+varies from one log to the next (on the default log it does).
 
 Precision and recall are over pairs of instances: "share a journey" against
 "share a true episode". These are prototypes, with hand-set thresholds and no
@@ -583,11 +609,11 @@ earlier A the citizen holds; that A stays in its own journey too.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Shared found |
 |---|---|---|---|---|---|
-| Hawkes | 94% | 84% | 89% | 83% | 0% |
-| Hawkes + register | 93% | 90% | 92% | 89% | 62% |
-| Mixture + register | 84% | 96% | 90% | 89% | 50% |
-| Latent + register | 91% | 82% | 87% | 79% | 50% |
-| Register only | 94% | 31% | 46% | 41% | 42% |
+| Hawkes | 93% | 87% | 90% | 83% | 0% |
+| Hawkes + register | 91% | 92% | 91% | 89% | 77% |
+| Mixture + register | 81% | 97% | 88% | 89% | 77% |
+| Latent + register | 90% | 83% | 86% | 82% | 73% |
+| Register only | 94% | 29% | 44% | 39% | 50% |
 
 The register alone is precise and badly incomplete, worse than a fixed gap:
 it knows that a pension needs a certificate, not that a move brings both a
@@ -631,9 +657,9 @@ the kind of life event as the case attribute `kind` when it is known.
 | `repeated_requests.csv` | Services requested more than once inside a journey. |
 
 On the default dataset, with the true episodes, the strongest candidates are
-*Solemn declaration* then *Greek passport* (222 journeys, 3 days apart, two
-ministries), *MyPhoto* then *Greek passport* (191 journeys) and *Declaration
-of a death* then *Death registration act* (123 journeys). The
+*Solemn declaration* then *Greek passport* (195 journeys, 2 days apart, two
+ministries), *MyPhoto* then *Greek passport* (180 journeys) and *Declaration
+of a death* then *Death registration act* (141 journeys). The
 death registration act is requested again in 69% of the journeys that hold it:
 the duplication an integration would remove.
 
@@ -677,7 +703,7 @@ nobody wrote down.
 and a lift of 1.5. An unordered pair is left out when both services already
 belong to the entry point of their life event: the entry point says once what
 the pairs would say for every two of its services. On the default dataset that
-leaves 85 recommendations, 23 of them unordered pairs.
+leaves 93 recommendations, 24 of them unordered pairs.
 
 **Failed requests.** `truth_instances.csv` says how each request ended, as a
 real system's status field would. With it, each recommendation counts the
@@ -701,10 +727,11 @@ lift is low) and effort (full at level 1, down to 55% at level 4). The weights a
 they make the ranking reproducible and open to argument, not right.
 
 On the default dataset the list opens with one entry point for getting a
-passport (275 journeys, two organisations, 115 failed requests among those
-concerned, score 52), then one for a death in the family (123 journeys, score
-35), then *Death registration act* and *Certificate of closest relatives* as
-one step (100 journeys, one organisation, confirmed by MITOS, score 34).
+passport (253 journeys, two organisations, 109 failed requests among those
+concerned, score 48), then *Death registration act* and *Certificate of
+closest relatives* as one step (120 journeys, one organisation, confirmed by
+MITOS, score 43), then one entry point for a death in the family (141
+journeys, score 40).
 
 **The ranking travels with the log.** `journey_log` carries it as attributes:
 

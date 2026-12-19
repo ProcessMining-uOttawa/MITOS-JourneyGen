@@ -22,6 +22,8 @@ def test_out_is_reproduced_by_seed_1(tmp_path):
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
     args = manifest["arguments"]
+    cfg["repeats"] = (g.load_repeats(os.path.join(ROOT, args["repeats"]))
+                      if args.get("repeats", "none") != "none" else {})
     run = g.Generator(cat, cfg, args["seed"], args["rate_scale"])
     run.run(args["citizens"])
     zipped = "events.xes.gz" in manifest["log_files"]
@@ -52,3 +54,26 @@ def test_the_bundled_xes_holds_the_events_of_the_bundled_csv():
     first = traces[0].find("{*}event")
     keys = {a.get("key") for a in first}
     assert {"concept:name", "time:timestamp", "start_timestamp"} <= keys
+
+
+# The default log of release 1.1.0, made before repeat likelihoods existed.
+LOG_1_1_0 = {
+    "events.csv": "f7676b785eb401d908f1cc27a0d528e9fc401a0bbc3b57897a15c686ca207340",
+    "truth_instances.csv": "f30f155a7673a0b98419af0d782d53d82eabb1526fae8f9c37b75b2a3cfcda25",
+    "truth_episodes.csv": "57a4ae11f9ecaf2dbeffae7dcc68f097e5da274f6bc5d4e6106db3f414787e11"}
+
+
+def test_a_configuration_without_repeat_likelihoods_gives_the_log_it_gave_before(tmp_path):
+    import hashlib
+    cat = g.Catalogue(os.path.join(ROOT, "catalogue.json.gz"),
+                      os.path.join(ROOT, "translations_en.json"))
+    if cat.meta["retrieved"] != "2026-11-16":
+        pytest.skip("this log was made with the catalogue of 2026-11-16")
+    with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    assert "repeats" not in cfg
+    run = g.Generator(cat, cfg, 1, 1.0)
+    run.run(2000)
+    run.write(str(tmp_path), "en", {"seed": 1})
+    for name, digest in LOG_1_1_0.items():
+        assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == digest, name
