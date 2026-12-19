@@ -13,7 +13,10 @@ in several journeys, as it can be in several true episodes.
   one episode;
 * shared found: share of the truly shared instances (in two or more episodes,
   or a background instance an episode reused) that are in two or more
-  journeys.
+  journeys;
+* shared precision: share of the instances in two or more journeys that are
+  truly shared. A method that puts many instances in two journeys finds the
+  shared ones by spreading widely; this says how often it is right.
 """
 from __future__ import annotations
 
@@ -90,7 +93,9 @@ def score(truth: pd.DataFrame, found: pd.DataFrame, shared: set) -> dict:
     Precision, recall and F1 over pairs of instances placed together; the
     share of episodes kept whole in one journey; the share of journeys that
     lie within one episode (clean); the share of ``shared`` instances placed
-    in two or more journeys; and how many instances are in two or more.
+    in two or more journeys (shared found); the share of the instances in two
+    or more journeys that are in ``shared`` (shared precision, undefined when
+    no instance is in two journeys); and how many instances are in two or more.
 
     An instance of an episode that ``found`` leaves out counts as a journey
     of its own, and a membership given twice counts once. Case ids are
@@ -102,13 +107,16 @@ def score(truth: pd.DataFrame, found: pd.DataFrame, shared: set) -> dict:
     prec, rec = hit / max(len(f_pairs), 1), hit / max(len(t_pairs), 1)
     touching = found[found.journey_id.isin(found.journey_id[found.case_id.isin(truth.case_id)])]
     multi = found.groupby("case_id").journey_id.nunique()
+    flagged = multi.index[multi > 1]
     return {"precision": prec, "recall": rec,
             "F1": 2 * prec * rec / max(prec + rec, 1e-9),
             "whole": contained(truth, "episode", found, "journey_id").mean(),
             "clean": contained(touching, "journey_id", truth, "episode").mean(),
             "shared found": multi.reindex(list(shared)).fillna(0).gt(1).mean() if shared
             else float("nan"),
-            "in 2+ journeys": int((multi > 1).sum())}
+            "shared precision": float(flagged.isin(list(shared)).mean()) if len(flagged)
+            else float("nan"),
+            "in 2+ journeys": len(flagged)}
 
 
 def fixed_gap(inst: pd.DataFrame, days: float) -> pd.DataFrame:

@@ -6,11 +6,12 @@
   "seed": 1,
   "lang": "en",
   "rate_scale": 1.0,
-  "format": "csv",
+  "format": "both",
   "scenarios": "scenarios.json"
  },
  "log_files": [
-  "events.csv"
+  "events.csv",
+  "events.xes.gz"
  ],
  "catalogue": {
   "source": "MITOS, National Register of Administrative Procedures (https://mitos.gov.gr), via https://api.digigov.grnet.gr/v1/",

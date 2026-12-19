@@ -21,7 +21,9 @@ to give a new method something to be measured against.
 | Register only | log and MITOS | nothing | yes | partly | no |
 | Any method + register | log and MITOS | as the method | yes | yes | as the method |
 
-"Shared instances" are instances that truly belong to two episodes, because a
+"Shared instances" are instances that were truly reused: an instance of one
+episode that another episode reused, or a background request that an episode
+reused (even a single episode). They exist because a
 citizen reused a certificate they already held.
 
 ## Scores on the default dataset
@@ -29,18 +31,18 @@ citizen reused a certificate they already held.
 2,000 citizens, seed 1, catalogue of 2026-11-16: 10,290 service instances, 955
 episodes. Overlapping variants where a method has one.
 
-| Method | Precision | Recall | F1 | Episodes whole | Journeys clean | Shared found | Time |
-|---|---|---|---|---|---|---|---|
-| Fixed gap, 7 days | 82% | 42% | 56% | 54% | 90% | 0% | under 1 s |
-| Fixed gap, 30 days | 74% | 74% | 74% | 79% | 73% | 0% | under 1 s |
-| Fixed gap, 90 days | 55% | 92% | 69% | 92% | 52% | 0% | under 1 s |
-| Pair mixture | 85% | 94% | 89% | 84% | 80% | 0% | 7 s |
-| Hawkes process | 94% | 84% | 89% | 83% | 94% | 0% | 1 s |
-| Latent life events | 93% | 79% | 85% | 76% | 91% | 0% | 8 s per start |
-| Register only | 94% | 31% | 46% | 41% | 96% | 42% | under 1 s |
-| Pair mixture + register | 84% | 96% | 90% | 89% | 77% | 50% | 7 s |
-| Hawkes process + register | 93% | 90% | 92% | 89% | 89% | 62% | 1 s |
-| Latent life events + register | 91% | 82% | 87% | 79% | 86% | 50% | 8 s per start |
+| Method | Precision | Recall | F1 | Episodes whole | Journeys clean | Shared found | Shared precision | Time |
+|---|---|---|---|---|---|---|---|---|
+| Fixed gap, 7 days | 82% | 42% | 56% | 54% | 90% | 0% | – | under 1 s |
+| Fixed gap, 30 days | 74% | 74% | 74% | 79% | 73% | 0% | – | under 1 s |
+| Fixed gap, 90 days | 55% | 92% | 69% | 92% | 52% | 0% | – | under 1 s |
+| Pair mixture | 85% | 94% | 89% | 84% | 80% | 0% | 0% | 7 s |
+| Hawkes process | 94% | 84% | 89% | 83% | 94% | 0% | 0% | 1 s |
+| Latent life events | 93% | 79% | 85% | 75% | 91% | 0% | 0% | 8 s per start |
+| Register only | 94% | 31% | 46% | 41% | 96% | 42% | 3% | under 1 s |
+| Pair mixture + register | 84% | 96% | 90% | 89% | 77% | 50% | 2% | 7 s |
+| Hawkes process + register | 93% | 90% | 92% | 89% | 89% | 62% | 4% | 1 s |
+| Latent life events + register | 91% | 82% | 87% | 79% | 86% | 50% | 3% | 8 s per start |
 
 How to read the columns:
 
@@ -61,6 +63,11 @@ How to read the columns:
 - **Shared found**: of the truly shared instances, those placed in two or more
   journeys. This dataset has only 26 of them, so that column moves a lot by
   chance; on a log with 849 of them, Hawkes + register found 70%.
+- **Shared precision**: of the instances a method placed in two or more
+  journeys, those that are truly shared. A dash where a method puts no
+  instance in two journeys. The register finds shared instances by adding
+  evidence to many journeys: on this dataset 3 or 4 in 100 of the instances
+  it places in two journeys are truly shared.
 
 Two cautions. The numbers are for one generated log, and the generator's
 delays are smoother than real ones. And the generator builds its bundles from
