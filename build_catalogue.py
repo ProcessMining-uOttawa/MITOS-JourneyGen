@@ -27,13 +27,22 @@ _ID = re.compile(r"[0-9]{1,12}")
 
 
 def _get(url: str) -> dict:
-    """GET a JSON document from the MITOS API, and from nowhere else."""
+    """GET a JSON document from the MITOS API, and from nowhere else.
+
+    The answer may come gzipped, whether or not the server says so (it did,
+    to the refresh of December 2026): it is recognised by its first bytes."""
     if not url.startswith(API):
         raise ValueError(f"not a MITOS API address: {url!r}")
     req = urllib.request.Request(url, headers={"User-Agent": "MITOS-JourneyGen"})
     # The address is checked above: https, on the MITOS API host only.
     with urllib.request.urlopen(req, timeout=60) as r:  # nosec B310
-        return json.loads(r.read().decode("utf-8"))
+        body = r.read()
+    if body[:2] == b"\x1f\x8b":            # the two bytes every gzip stream begins with
+        try:
+            body = gzip.decompress(body)
+        except (OSError, EOFError) as exc:
+            raise ValueError(f"MITOS sent a damaged gzip answer for {url}") from exc
+    return json.loads(body.decode("utf-8"))
 
 
 def _procedure_id(value) -> str:
