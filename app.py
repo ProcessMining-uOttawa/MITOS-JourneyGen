@@ -966,6 +966,7 @@ def view_inspect() -> None:
     st.header(f"{ICONS['Inspect']} Inspect")
     if not need_result():
         return
+    import charts
     r = ss.result
     m, inst, eps = r["manifest"], r["inst"], r["eps"]
     labels = {s["id"]: s["label"] for s in cfg["scenarios"]}
@@ -1002,21 +1003,31 @@ def view_inspect() -> None:
             tooltip=["scenario", "episodes"]), width="stretch")
     with c2:
         st.subheader("How long an episode lasts")
-        box = eps.groupby("scenario").span.quantile([0.1, 0.5, 0.9]).unstack().reset_index()
-        box.columns = ["scenario", "p10", "median", "p90"]
+        # A box plot per scenario, from figures worked out here: the chart is
+        # sent five numbers per scenario, however many episodes there are.
+        box = charts.box_stats(eps, "scenario", "span").round(1)
+        ink = "white" if dark() else "black"
         base = alt.Chart(box).encode(y=alt.Y("scenario:N", sort=alt.SortField("median"),
                                              title=None))
+        tip = [alt.Tooltip("scenario", title="life event"),
+               alt.Tooltip("n", title="episodes"), alt.Tooltip("low", title="shortest shown"),
+               alt.Tooltip("q1", title="a quarter are shorter than"), "median",
+               alt.Tooltip("q3", title="a quarter are longer than"),
+               alt.Tooltip("high", title="longest shown"),
+               alt.Tooltip("beyond", title="episodes beyond the whiskers")]
         st.altair_chart(
-            base.mark_rule(strokeWidth=5, opacity=0.75).encode(
-                x=alt.X("p10:Q", title="Days from first start to last end (10% to 90%, "
-                                       "dot = median)"), x2="p90:Q",
+            base.mark_rule(color=ink, opacity=0.7).encode(
+                x=alt.X("low:Q", title="Days from first start to last end"), x2="high:Q")
+            + base.mark_bar(height=14).encode(
+                x="q1:Q", x2="q3:Q", tooltip=tip,
                 color=alt.Color("scenario:N", scale=life_scale, legend=None))
-            + base.mark_point(filled=True, size=70,
-                              color="white" if dark() else "black").encode(
-                x="median:Q", tooltip=["scenario", "p10", "median", "p90"]),
+            + base.mark_tick(thickness=3, size=18, color=ink).encode(x="median:Q", tooltip=tip),
             width="stretch")
-        st.caption("No single time window fits every scenario. Each life event keeps "
-                   "its colour across these charts and the tables of *Bundles to integrate*.")
+        st.caption("A box holds the middle half of the episodes of a life event and its mark "
+                   "is the median; the line runs to the shortest and longest episodes that "
+                   "are not far outliers. No single time window fits every scenario. Each "
+                   "life event keeps its colour across these charts and the tables of "
+                   "*Bundles to integrate*.")
 
     st.subheader("One citizen's timeline")
     per = inst[inst.episode_id != ""].groupby("citizen_id").episode_id.nunique()
@@ -1024,35 +1035,123 @@ def view_inspect() -> None:
     if not order:
         st.caption("No citizen has an episode in this log.")
         return
-    who = st.selectbox("Citizen", order, format_func=lambda c: f"{c}: {per[c]} episodes, "
+    c1, c2 = st.columns([3, 2])
+    who = c1.selectbox("Citizen", order, format_func=lambda c: f"{c}: {per[c]} episodes, "
                        f"{(inst.citizen_id == c).sum()} instances")
+    by_episode = c2.radio("Rows of the timeline", ["One per episode", "One per service"],
+                          horizontal=True,
+                          help="One per episode is compact and shows which episode every "
+                               "request belongs to; one per service names every service."
+                          ) == "One per episode"
     mine = inst[inst.citizen_id == who].copy()
     mine["start"], mine["end"] = pd.to_datetime(mine.start), pd.to_datetime(mine.end)
-    # an instance of a few minutes would be invisible on a scale of months
+    # an instance of a few minutes is narrower than a pixel on a scale of months
     width = max((mine.end.max() - mine.start.min()) / 150, pd.Timedelta(hours=6))
-    mine["shown_end"] = mine[["end"]].assign(m=mine.start + width).max(axis=1)
     scen_of = dict(zip(eps.episode_id, eps.scenario))
     mine["belongs to"] = [f"{e}: {scen_of.get(e, '')}" if e else "background"
                           for e in mine.episode_id]
     mine["also in"] = mine.shared_with
     mine["shared"] = (mine.shared_with != "").map({True: "shared", False: "not shared"})
-    chart = alt.Chart(mine).mark_bar(height=14).encode(
-        x=alt.X("start:T", title=None), x2="shown_end:T",
+    outline = alt.Stroke("shared:N", legend=None,
+                         scale=alt.Scale(domain=["shared", "not shared"],
+                                         range=["white" if dark() else "black", "transparent"]))
+    second = "%Y-%m-%d %H:%M:%S"
+    tip = ["case_id", "service", alt.Tooltip("start:T", title="start", format=second),
+           alt.Tooltip("end:T", title="end", format=second), "role", "outcome", "belongs to",
+           "also in"]
+
+    def as_table(frame: pd.DataFrame, row: str, note: str) -> None:
+        """The marks of the chart as a table: an HTML table, which a keyboard and a
+        screen reader can go through, where the chart offers only a pointer."""
+        table = pd.DataFrame({
+            "Row": frame[row].to_numpy(), "Request": frame.case_id.to_numpy(),
+            "Service": frame.service.to_numpy(),
+            "Start": frame.start.dt.strftime(second).to_numpy(),
+            "End": frame.end.dt.strftime(second).to_numpy(),
+            "In this row": (frame.reused.to_numpy() if "reused" in frame.columns
+                            else "requested here"),
+            "Belongs to": frame["belongs to"].to_numpy(), "Outcome": frame.outcome.to_numpy()})
+        with st.expander("The timeline as a table"):
+            st.caption(note)
+            st.table(table.set_index("Row"))
+
+    if by_episode:
+        # A lane per episode: a few rows whatever the number of services, and an
+        # instance that two episodes share is drawn in both lanes.
+        # Every request keeps its real interval, with a tick at its start so
+        # that one of a few minutes still shows; requests that would be drawn
+        # on top of each other go on separate lines of the lane.
+        rows = charts.stack(charts.timeline_lanes(mine, scen_of), width)
+        # episodes in the order they begin; a reused instance does not move a lane up
+        lanes = list(dict.fromkeys(rows.sort_values(["reused", "start"]).lane))
+        rows = charts.place(rows, lanes)
+        lines = int(rows.slot.max()) + 1
+        ink = "white" if dark() else "black"
+        # lane i is centred on i; the axis shows the lanes' names at those numbers
+        where = alt.Scale(domain=[len(lanes) - 0.5, -0.5], nice=False, zero=False)
+        named = alt.Axis(values=list(range(len(lanes))), labelLimit=330, grid=False,
+                         ticks=False, domain=False, title=None,
+                         labelExpr=json.dumps(lanes) + "[datum.value]")
+        base = alt.Chart(rows).encode(
+            color=alt.Color("belongs to:N", legend=None),
+            opacity=alt.Opacity("reused:N", legend=None,
+                                scale=alt.Scale(domain=["requested here", "reused here"],
+                                                range=[1.0, 0.4])),
+            # the row first: two copies of a reused request differ only by it
+            tooltip=[alt.Tooltip("lane", title="row"),
+                     alt.Tooltip("reused", title="in this row")] + tip)
+        mine_eps = eps[eps.citizen_id == who]
+        events = pd.DataFrame({
+            "lane": [f"{e}: {scen_of.get(e, '')}" for e in mine_eps.episode_id],
+            "when": pd.to_datetime(mine_eps.life_event).to_numpy(),
+            "what": [str(s) for s in mine_eps.scenario]})
+        events = events.assign(at=[lanes.index(lane) if lane in lanes else None
+                                   for lane in events.lane]).dropna(subset=["at"])
+        chart = alt.layer(
+            base.mark_rect().encode(x=alt.X("start:T", title=None), x2="end:T",
+                                    y=alt.Y("top:Q", scale=where, axis=named), y2="bottom:Q",
+                                    stroke=outline, strokeWidth=alt.value(2)),
+            base.mark_rule(strokeWidth=3).encode(x="start:T", y=alt.Y("top:Q", scale=where),
+                                                 y2="bottom:Q"),
+            alt.Chart(events).mark_point(shape="diamond", size=110, filled=True, color=ink,
+                                         opacity=0.9).encode(
+                x="when:T", y=alt.Y("at:Q", scale=where),
+                tooltip=[alt.Tooltip("what", title="life event"),
+                         alt.Tooltip("when:T", title="date", format=second)]),
+        ).properties(height=len(lanes) * min(max(30, 12 * lines + 8), 110))
+        st.altair_chart(chart, width="stretch")
+        st.caption("Each mark is one service request, at its real times, in the row of the "
+                   "true episode it belongs to; point at it for its service. A diamond is the "
+                   "date of the life event. An outlined request was reused by another "
+                   "episode: it is drawn again, paler, in that episode's row, at the time it "
+                   "was first made, because the time of the reuse is not recorded. Requests "
+                   "close in time are stacked. A method sees none of the rows: finding them "
+                   "is the task.")
+        order = {lane: i for i, lane in enumerate(lanes)}
+        as_table(rows.assign(o=rows.lane.map(order)).sort_values(["o", "start"]), "lane",
+                 "One line per mark of the chart, in the same rows: a reused request has a "
+                 "line in its own episode's row and one in each row that reused it.")
+        return
+    # the real interval here too, with a tick at the start so that a request of a
+    # few minutes still shows: a minimum width would misstate its duration
+    base = alt.Chart(mine).encode(
         y=alt.Y("service:N", sort=alt.SortField("start"), title=None,
                 axis=alt.Axis(labelLimit=330, labelOverlap=False)),
         color=alt.Color("belongs to:N", legend=alt.Legend(orient="bottom", columns=2,
                                                           labelLimit=400)),
-        stroke=alt.Stroke("shared:N", scale=alt.Scale(domain=["shared", "not shared"],
-                                                      range=["white" if dark() else "black",
-                                                             "transparent"]),
-                          legend=None),
-        strokeWidth=alt.value(2),
-        tooltip=["case_id", "service", "start", "end", "role", "outcome", "belongs to",
-                 "also in"]).properties(height=alt.Step(22))
+        tooltip=tip)
+    chart = alt.layer(
+        base.mark_bar(height=14).encode(x=alt.X("start:T", title=None), x2="end:T",
+                                        stroke=outline, strokeWidth=alt.value(2)),
+        base.mark_tick(thickness=3, size=16).encode(x="start:T"),
+    ).properties(height=alt.Step(22))
     st.altair_chart(chart, width="stretch")
-    st.caption("Each bar is one service instance, coloured by the true episode it belongs to. "
-               "An outline marks an instance that another episode reused. A method sees "
-               "none of the colours: finding them is the task.")
+    st.caption("Each bar is one service instance, over its real times, coloured by the true "
+               "episode it belongs to; a tick marks its start, so that a request of a few "
+               "minutes still shows. An outline marks an instance that another episode "
+               "reused. A method sees none of the colours: finding them is the task.")
+    as_table(mine.sort_values("start"), "service",
+             "One line per request, in the order they started.")
 
 
 # --------------------------------------------------------------------- score

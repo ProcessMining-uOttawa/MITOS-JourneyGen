@@ -135,8 +135,10 @@ them, and the words the tool uses.
   estimate of the size and time comes first, from a short trial run. While it
   runs the app shows citizens done, time elapsed and time left, running counts
   and the stage it is in, and the run can be stopped. The result is one zip.
-- **Inspect.** Counts, episodes per scenario, how long episodes last, and one
-  citizen's instances on a time axis, coloured by true episode.
+- **Inspect.** Counts, episodes per scenario, how long episodes last (a box
+  plot per life event), and one citizen's instances on a time axis: a row per
+  true episode, with a reused instance drawn in both rows, or a row per
+  service.
 - **Bundles to integrate.** Which services are used together and in what order,
   from the true episodes or from a method's journeys. It opens with the ten
   best trade-offs and then every recommendation, by numbered kind, each with
