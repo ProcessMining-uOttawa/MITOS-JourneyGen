@@ -578,7 +578,7 @@ pip install pytest pytest-cov bandit
 python -m pytest tests -q
 ```
 
-About 220 test cases (all passing; see
+About 230 test cases (all passing; see
 [docs/test_results.md](docs/test_results.md), case by case): worked examples
 whose answers were computed by hand, the rules every generated log promises
 (durations within the MITOS bounds, counter steps in office hours, the retry
