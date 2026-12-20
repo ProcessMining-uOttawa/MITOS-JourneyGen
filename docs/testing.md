@@ -30,7 +30,7 @@ four promises:
 | Remarks and checks | Unrealistic or impossible configurations are reported or refused | One configuration per remark or limit | `test_review.py`, `test_security.py` |
 | Command lines | Each command end to end on a small dataset, and its `--help` | Files written, columns present, key lines printed; every option explained | `test_command_line.py` |
 | Catalogue | Download, build and comparison | A made-up MITOS served from memory or from a fake cache: **no test touches the network** | `test_catalogue.py`, `test_command_line.py` |
-| Golden dataset | The whole generator at once | `out/` regenerated from seed 1 must equal the committed files byte for byte | `test_default_dataset.py` |
+| Golden dataset | The whole generator at once | `out/` regenerated from seed 1, with the catalogue it was made with, must equal the committed files byte for byte; so must the 1.1.0 log for a configuration without repeat likelihoods. After a refresh the catalogue comes from its `catalogue-<date>` tag; CI fetches the tags, and a missing tag fails there instead of skipping | `test_default_dataset.py` |
 | App | Every view of the Streamlit app, driven without a browser | Views render without error; the Start page leads to Generate; the app's log equals the command line's for the same seed | `test_app.py` |
 | Release and deployment | What a release relies on | The version and the changelog agree; the configuration fixes no port; the release workflow moves the branch the hosted app watches | `test_release.py`, `test_assets.py` |
 | Security | The fixes the security scan led to | See below | `test_security.py` |
@@ -39,7 +39,11 @@ The golden test and the rule tests complement each other. The golden test
 notices *any* change to the generator, including an intended one, but cannot
 say what went wrong. The rule tests state each promise separately, so a
 failure names the broken rule, and an intended change of behaviour only
-requires regenerating `out/`.
+requires regenerating `out/`. Until it is regenerated, the golden test is
+marked as an expected failure with its reason; the mark is strict, so the
+test fails again, as a reminder to remove it, once `out/` is reproduced.
+`out/` currently awaits regeneration: pull request 22 changed when a repeat
+counts, and issue 23 will change the background rates.
 
 ## Security
 

@@ -360,6 +360,9 @@ every time.
   simulated in the order they happen, so a request still under way, or one
   that ends later, never stops a request; background use does not count. A
   goal request is the only one left out: evidence follows its own reuse rule.
+  The question is asked when the life event happens, not when the citizen
+  applies: a goal that waits some months after its life event is still
+  requested if another life event obtained the service in the meantime.
 
 - **Only what is known.** A service that is not listed is requested again
   every time, as before this file existed, so values can be added one service
@@ -425,7 +428,8 @@ python generate.py --catalogue old.json.gz --out again/
 
 Checking out the whole tag instead gives the generator as it was on that
 date, which may lack later features. The dataset in `out/` was made with the
-catalogue of 2026-11-16.
+catalogue of 2026-11-16, before repeats were judged by time; it and the
+figures computed from it are regenerated before the next release.
 
 To refresh by hand:
 

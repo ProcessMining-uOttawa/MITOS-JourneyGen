@@ -54,6 +54,17 @@ def test_generate_describe_lists_scenarios_and_remarks(monkeypatch, capsys):
     assert "death_of_relative" in text and "needs" in text and "remarks" in text
 
 
+@pytest.mark.parametrize("mode", [[], ["--describe"]])
+def test_generate_and_describe_refuse_repeat_likelihoods_they_cannot_read(tmp_path, monkeypatch,
+                                                                          mode):
+    bad = tmp_path / "repeats.json"
+    bad.write_text('{"services": {"466053": 0.5}}', encoding="utf-8")
+    with pytest.raises(SystemExit) as stop:
+        run(monkeypatch, generate.main, "--repeats", bad, "--citizens", 10,
+            "--out", tmp_path / "o", *mode)
+    assert '"466053": {"repeat": 0.05}' in str(stop.value)
+
+
 def test_generate_refuses_a_scenario_it_cannot_run(tmp_path, monkeypatch):
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)

@@ -1,8 +1,15 @@
 """The dataset in ``out/`` is what the command line gives for seed 1, on every
-platform, as long as the catalogue is the one it was made with."""
+platform, with the catalogue it was made with.
+
+A monthly refresh replaces ``catalogue.json.gz``; the catalogue a dataset was
+made with is then taken from its ``catalogue-<date>`` tag, so these tests keep
+running. In CI (the variable CI set) a missing tag is a failure, not a skip:
+fetch the tags."""
 import gzip
 import json
 import os
+import shutil
+import subprocess  # nosec B404 - runs git on the repository's own tags
 
 import pytest
 
@@ -11,14 +18,35 @@ import generate as g
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def catalogue_of(date: str, tmp_path) -> g.Catalogue:
+    """The catalogue retrieved on ``date``: the current one, else its tag."""
+    translations = os.path.join(ROOT, "translations_en.json")
+    current = g.Catalogue(os.path.join(ROOT, "catalogue.json.gz"), translations)
+    if current.meta["retrieved"] == date:
+        return current
+    git = shutil.which("git")
+    kept = subprocess.run(  # nosec B603 - a fixed command on a tag name of digits
+        [git or "git", "show", f"catalogue-{date}:catalogue.json.gz"], cwd=ROOT,
+        capture_output=True, check=False) if git else None
+    if kept is None or kept.returncode:
+        why = (f"the catalogue of {date} is not here: fetch the tag catalogue-{date} "
+               "(git fetch --tags)")
+        if os.environ.get("CI"):
+            pytest.fail(why)
+        pytest.skip(why)
+    path = tmp_path / f"catalogue-{date}.json.gz"
+    path.write_bytes(kept.stdout)
+    return g.Catalogue(str(path), translations)
+
+
+# out/ was made before repeat likelihoods were judged by time (pull request 22);
+# it is regenerated once issue 23 has settled the background rates. Strict: the
+# test reports it as soon as out/ is reproduced, and this mark must then go.
+@pytest.mark.xfail(strict=True, reason="out/ awaits regeneration (issue 23)")
 def test_out_is_reproduced_by_seed_1(tmp_path):
     with open(os.path.join(ROOT, "out", "manifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
-    cat = g.Catalogue(os.path.join(ROOT, "catalogue.json.gz"),
-                      os.path.join(ROOT, "translations_en.json"))
-    if cat.meta["retrieved"] != manifest["catalogue"]["retrieved"]:
-        pytest.skip("the catalogue has been refreshed since out/ was generated; check out "
-                    f"the tag catalogue-{manifest['catalogue']['retrieved']} to reproduce it")
+    cat = catalogue_of(manifest["catalogue"]["retrieved"], tmp_path)
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
     args = manifest["arguments"]
@@ -65,10 +93,7 @@ LOG_1_1_0 = {
 
 def test_a_configuration_without_repeat_likelihoods_gives_the_log_it_gave_before(tmp_path):
     import hashlib
-    cat = g.Catalogue(os.path.join(ROOT, "catalogue.json.gz"),
-                      os.path.join(ROOT, "translations_en.json"))
-    if cat.meta["retrieved"] != "2026-11-16":
-        pytest.skip("this log was made with the catalogue of 2026-11-16")
+    cat = catalogue_of("2026-11-16", tmp_path)
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
     assert "repeats" not in cfg

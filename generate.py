@@ -1028,12 +1028,13 @@ def main() -> None:
                                               args.no_repeats)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"Cannot read the repeat likelihoods: {exc}") from exc
+    problems = check(cat, cfg)
+    if problems:
+        raise SystemExit(f"Cannot {'describe' if args.describe else 'generate'}:\n  "
+                         + "\n  ".join(problems))
     if args.describe:
         describe(cat, cfg)
         return
-    problems = check(cat, cfg)
-    if problems:
-        raise SystemExit("Cannot generate:\n  " + "\n  ".join(problems))
     warnings = [r for r in review(cat, cfg, args.citizens, args.rate_scale)
                 if r["level"] == "warning"]
     if warnings:
