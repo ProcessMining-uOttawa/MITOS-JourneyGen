@@ -856,9 +856,14 @@ def background_table(bg: dict, groups: list) -> None:
                                             help=f"The rate for {a}. Left at the rate per "
                                                  "year, it follows it; left empty, it is "
                                                  "the rate per year.") for a in groups}})
-    if edited.equals(ss[f"base:{key}"]):
-        return
     original = ss[f"orig:{key}"]
+    if edited.equals(ss[f"base:{key}"]):
+        # every cell back at its starting value: so is the background, even
+        # if an earlier rerun of this session wrote an edit into it
+        if bg != original:
+            bg.clear()
+            bg.update(copy.deepcopy(original))
+        return
     new = gen.background_from_table(edited.to_dict("records"), original, groups, by_age,
                                     names={pid: title(pid) for pid in original["services"]},
                                     rate=RATE)

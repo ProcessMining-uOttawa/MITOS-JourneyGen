@@ -581,6 +581,7 @@ def test_a_new_general_rate_reaches_the_age_groups_after_further_edits():
 
     at = go(start(), "Population")
     next(t for t in at.toggle if t.label == "Rates differ by age group").set_value(True).run()
+    original = json.loads(json.dumps(at.session_state["cfg"]["background"]))
     real = st.data_editor
     edits = {"265882": 1.2}
 
@@ -604,6 +605,12 @@ def test_a_new_general_rate_reaches_the_age_groups_after_further_edits():
     assert bg["services"]["439993"]["per_year"] == 0.3
     import generate as g
     assert {g.background_rates(bg, a)[1]["265882"] for a in ("18-29", "75+")} == {1.2}
+
+    with patch.object(st, "data_editor", edited):
+        edits.clear()  # restore every edited cell to its original value
+        at.run()
+    assert not at.exception, at.exception
+    assert at.session_state["cfg"]["background"] == original
 
 
 def test_a_project_with_a_malformed_background_is_refused_without_breaking_the_app():
