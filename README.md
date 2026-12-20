@@ -565,7 +565,7 @@ Three checks judge the tests themselves, described in
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
 - **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 40
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 42
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a
