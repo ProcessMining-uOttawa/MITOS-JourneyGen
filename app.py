@@ -926,10 +926,10 @@ def view_generate() -> None:
     if problems:
         return
     est = estimated(json.dumps(cfg, sort_keys=True), int(s["citizens"]), float(s["rate_scale"]))
-    size = {"CSV": est["csv_mb"], "XES, gzipped": est["xes_gz_mb"],
-            "CSV and XES": est["csv_mb"] + est["xes_gz_mb"],
-            "CSV and OCEL 2.0": est["csv_mb"] + est["ocel_mb"]}[s["format"]]
-    size_text = f", a log of about {size:,.0f} MB"
+    parts = {"CSV": ("csv",), "XES, gzipped": ("xes_gz",), "CSV and XES": ("csv", "xes_gz"),
+             "CSV and OCEL 2.0": ("csv", "ocel")}[s["format"]]
+    size = sum(gen.log_megabytes(est["events"], part, s["lang"]) for part in parts)
+    size_text = f", a log of about {size:,.0f} MB before zipping"
     long_run = est["seconds"] > 20
     st.info(f"Expect about {est['events']:,} events in {est['instances']:,} service instances "
             f"and {est['episodes']:,} episodes{size_text}, in about "

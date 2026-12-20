@@ -1110,8 +1110,20 @@ def estimate(cat: Catalogue, cfg: dict, n_citizens: int, rate_scale: float = 1.0
             "seconds": took * scale * 2.2,
             "csv_mb": events * 240 / 1e6, "xes_mb": events * 375 / 1e6,
             "xes_gz_mb": events * 28 / 1e6,
-            # the portal and the ground-truth OCEL 2.0 files, about 430 bytes an event each
-            "ocel_mb": events * 2 * 430 / 1e6}
+            "ocel_mb": log_megabytes(events, "ocel", "en")}
+
+
+# Bytes a log takes per event, by label language, measured on the default
+# dataset (121,367 events): the CSV, and each of the two OCEL 2.0 files.
+BYTES_PER_EVENT = {"csv": {"en": 245, "el": 379, "both": 398},
+                   "ocel": {"en": 2 * 433, "el": 2 * 509, "both": 2 * 559},
+                   "xes_gz": {"en": 28, "el": 28, "both": 28}}
+
+
+def log_megabytes(events: float, part: str, lang: str = "en") -> float:
+    """About how many MB (uncompressed, but gzipped for ``xes_gz``) ``events``
+    take in ``part``: "csv", "ocel" (both OCEL files) or "xes_gz"."""
+    return events * BYTES_PER_EVENT[part][lang] / 1e6
 
 
 def describe(cat: Catalogue, cfg: dict) -> None:

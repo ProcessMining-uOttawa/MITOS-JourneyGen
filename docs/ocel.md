@@ -24,7 +24,7 @@ regeneration with the same seed, configuration and catalogue to produce CSV.
 
 | Source | Representation |
 |---|---|
-| Step execution | One event with the step title as its type, completion as its timestamp, and start, role and method as attributes. Both files use the same event ID (case ID and step ordinal). Timestamps follow the generator’s UTC convention and whole-second precision. |
+| Step execution | One event with the step title as its type, completion as its timestamp, and start, role and method as attributes. Both files use the same event ID (case ID and step ordinal). Timestamps are UTC, to the second: a time with an offset is converted, and one without is taken as UTC, as in the XES log. |
 | Service request | One ServiceRequest object per case, including each retry. Service ID, service label and channel are attributes. Events link directly to their request and applicant. |
 | Citizen | One Citizen object per citizen appearing in the event log, with region and age group. A request also links to its applicant. |
 | Procedure owner | A ServiceRequest links to its Organisation with qualifier `procedure_owner`. The key uses the nonblank owner label from services.csv, consistent across label languages. The catalogue supplies names rather than authority identifiers, so equal labels are grouped and aliases remain distinct. Step performers are unknown. |

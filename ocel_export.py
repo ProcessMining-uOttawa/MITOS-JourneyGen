@@ -1,6 +1,7 @@
 """Export a JourneyGen CSV dataset as OCEL 2.0 JSON, without third-party packages."""
 import argparse
 import csv
+import datetime as dt
 import json
 import os
 import tempfile
@@ -19,8 +20,10 @@ def rows(path: Path) -> Iterator[dict[str, str]]:
 
 
 def stamp(value: str) -> str:
-    # Same UTC convention and second precision as JourneyGen's XES writer.
-    return value.replace(" ", "T") + "Z"
+    moment = dt.datetime.fromisoformat(value)
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    return moment.isoformat() + "Z"
 
 
 def link(target: str, qualifier: str) -> dict:

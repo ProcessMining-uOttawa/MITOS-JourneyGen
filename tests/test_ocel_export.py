@@ -113,8 +113,16 @@ def structure(log):
     without third-party packages: every event and object of a declared type,
     with only declared attributes; unique identifiers; every relationship to an
     existing object; timestamps in ISO 8601 with a time zone."""
+    import datetime as dt
     import re
-    iso = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$")
+    form = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$")
+
+    def iso(value):
+        """ISO 8601 with a time zone, and a moment that exists."""
+        return bool(form.match(value)) and bool(dt.datetime.fromisoformat(value))
+
+    def related(r):
+        return r["objectId"] in objects and isinstance(r["qualifier"], str) and r["qualifier"]
     assert set(log) == {"events", "eventTypes", "objects", "objectTypes"}
     etypes = {t["name"]: {a["name"]: a["type"] for a in t["attributes"]} for t in log["eventTypes"]}
     otypes = {t["name"]: {a["name"]: a["type"] for a in t["attributes"]} for t in log["objectTypes"]}
@@ -126,17 +134,17 @@ def structure(log):
     for o in log["objects"]:
         assert o["type"] in otypes
         for a in o["attributes"]:
-            assert a["name"] in otypes[o["type"]] and iso.match(a["time"])
-        assert all(r["objectId"] in objects and r["qualifier"] for r in o["relationships"])
+            assert a["name"] in otypes[o["type"]] and iso(a["time"]) and "value" in a
+        assert all(related(r) for r in o["relationships"])
     ids = set()
     for e in log["events"]:
-        assert e["id"] not in ids and e["type"] in etypes and iso.match(e["time"])
+        assert e["id"] not in ids and e["type"] in etypes and iso(e["time"])
         ids.add(e["id"])
         for a in e["attributes"]:
             assert a["name"] in etypes[e["type"]] and str(a["value"]).strip()
             if etypes[e["type"]][a["name"]] == "time":
-                assert iso.match(a["value"])
-        assert all(r["objectId"] in objects and r["qualifier"] for r in e["relationships"])
+                assert iso(a["value"])
+        assert all(related(r) for r in e["relationships"])
     return objects
 
 
@@ -169,3 +177,36 @@ def test_the_generated_logs_load_in_pm4py_from_both_perspectives(generated):
         for kind, field in (("ServiceRequest", "case_id"), ("Citizen", "citizen_id")):
             flat = pm4py.ocel_flattening(log, kind)
             assert flat["case:concept:name"].nunique() == len({r[field] for r in events})
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("2024-01-01 00:30:00+02:00", "2023-12-31T22:30:00Z"),
+    ("2024-01-01 00:30:00-04:00", "2024-01-01T04:30:00Z"),
+    ("2024-01-01T00:30:00Z", "2024-01-01T00:30:00Z"),
+    ("2024-01-01 00:30:00", "2024-01-01T00:30:00Z"),
+])
+def test_ocel_timestamp_keeps_the_instant(source, expected):
+    from ocel_export import stamp
+    assert stamp(source) == expected
+
+
+def test_the_size_estimate_follows_the_label_language():
+    import generate
+    en, el, both = (generate.log_megabytes(121_367, "ocel", lang) for lang in ("en", "el", "both"))
+    # measured on the default dataset: 105.1, 123.6 and 135.7 MB for the two files
+    assert en == pytest.approx(105.1, rel=0.01) and el == pytest.approx(123.6, rel=0.01)
+    assert both == pytest.approx(135.7, rel=0.01)
+    assert generate.log_megabytes(121_367, "csv", "both") > generate.log_megabytes(121_367, "csv")
+
+
+@pytest.mark.parametrize("break_it", [
+    lambda log: log["objects"][0]["attributes"][0].pop("value"),            # no value
+    lambda log: log["events"][0]["relationships"][0].update(qualifier=1),   # not text
+    lambda log: log["events"][0].update(time="2024-02-31T25:00:00Z"),       # no such time
+], ids=["attribute-without-value", "qualifier-not-text", "impossible-time"])
+def test_the_structural_check_refuses_what_the_ocel_schema_refuses(generated, break_it):
+    log = read(generated / PORTAL)
+    structure(log)                       # the generated log passes
+    break_it(log)
+    with pytest.raises((AssertionError, KeyError, ValueError, TypeError)):
+        structure(log)
