@@ -92,8 +92,16 @@ def search_index() -> pd.DataFrame:
 
 
 def bundled() -> dict:
+    """The bundled scenarios, with the repeat likelihoods of repeats.json."""
     with open(os.path.join(HERE, "scenarios.json"), encoding="utf-8") as f:
-        return json.load(f)
+        cfg = json.load(f)
+    cfg["repeats"] = gen.load_repeats(os.path.join(HERE, "repeats.json"))
+    return cfg
+
+
+def repeat_of(pid: str) -> float:
+    """How likely a citizen who obtained ``pid`` requests it again (1: always)."""
+    return float(cfg.get("repeats", {}).get(pid, {}).get("repeat", 1.0))
 
 
 def title(pid: str) -> str:
@@ -241,6 +249,9 @@ with st.sidebar:
             loaded = doc["config"] if "config" in doc else doc
             for part in ("window", "population", "behaviour", "background", "scenarios"):
                 loaded[part]
+            # saved before repeat likelihoods existed: none, so that it gives the
+            # log it gave then
+            loaded.setdefault("repeats", {})
             ss.cfg = loaded
             ss.settings.update(doc.get("settings", {}))
             forget("scenario_pick", "editing", *SETTING_KEYS)
@@ -272,7 +283,7 @@ if problems and view != "Catalogue":
 # ------------------------------------------------------------------ guidance
 GLOSSARY = """
 - **Citizen.** A made-up person. Nothing in a log is real.
-- **Procedure** (or service). One of the 4,416 administrative procedures published in MITOS,
+- **Procedure** (or service). One of the 4,400 or so administrative procedures published in MITOS,
   such as *Issuance of a Greek passport*. In process mining terms it is the *process*.
 - **Step.** One thing done in a procedure, as MITOS lists it: the *activity*. A step that
   was performed is an *event*, with a start and a completion.
@@ -351,7 +362,13 @@ def story(scen: dict) -> str:
         after = [a for a in x.get("after", []) if a in number]
         when = (f"{wait} after step {listing([number[a] for a in after])} succeeds" if after
                 else f"{wait} after the life event")
-        lines.append(f"{n}. **{title(x['id'])}**: {chance_words(x['p'])}, {when}.")
+        again = repeat_of(x["id"])
+        repeat = ("" if again >= 1 else
+                  " A citizen who had already obtained it in an earlier life event never "
+                  "requests it again." if again <= 0 else
+                  f" A citizen who had already obtained it in an earlier life event requests "
+                  f"it again {again:.0%} of the time.")
+        lines.append(f"{n}. **{title(x['id'])}**: {chance_words(x['p'])}, {when}.{repeat}")
     return "\n".join(lines)
 
 
@@ -395,7 +412,7 @@ def view_start() -> None:
                "change anything to begin.")
     steps = [
         ("1. Generate a log", "Press one button. With the settings as they are it takes a few "
-         "seconds and gives about 75,000 events.", "Generate", "Go to Generate"),
+         "seconds and gives about 78,000 events.", "Generate", "Go to Generate"),
         ("2. Look at it", "See how many episodes each life event produced, how long they last, "
          "and one citizen's services on a time line.", "Inspect", "Go to Inspect"),
         ("3. Score a method", "Upload the journeys your own method found, or run one of the "
@@ -572,9 +589,10 @@ def view_scenarios() -> None:
             "id": x["id"], "procedure": title(x["id"]), "in MITOS": shape(x["id"]),
             "chance": float(x["p"]), "after": ", ".join(x.get("after", [])),
             "wait from (days)": float(x["delay_days"][0]),
-            "wait to (days)": float(x["delay_days"][1])} for x in scen["procedures"]],
+            "wait to (days)": float(x["delay_days"][1]),
+            "again, if obtained before": repeat_of(x["id"])} for x in scen["procedures"]],
             columns=["id", "procedure", "in MITOS", "chance", "after", "wait from (days)",
-                     "wait to (days)"])
+                     "wait to (days)", "again, if obtained before"])
 
     if scen["procedures"]:
         edited = table(f"procs:{at}", build, num_rows="dynamic",
@@ -592,7 +610,16 @@ def view_scenarios() -> None:
                                min_value=0.0, help="Shortest wait before the citizen starts it."),
                            "wait to (days)": st.column_config.NumberColumn(
                                min_value=0.0, help="Longest wait. Most citizens act nearer "
-                                                   "the shortest.")})
+                                                   "the shortest."),
+                           "again, if obtained before": st.column_config.NumberColumn(
+                               min_value=0.0, max_value=1.0, step=0.05,
+                               help="How likely a citizen who had already obtained this "
+                                    "service in an earlier life event (as its goal or as "
+                                    "evidence, completed by the time this life event "
+                                    "happens) requests it again: 1 = every time, 0 = never "
+                                    "(a first old-age pension). It belongs to the service, "
+                                    "so it applies in every life event that lists it. "
+                                    "Retries inside one life event are not affected.")})
         kept = []
         known = [x["id"] for x in scen["procedures"]]
         for row in edited.to_dict("records"):
@@ -606,6 +633,14 @@ def view_scenarios() -> None:
             if after:
                 item["after"] = after
             kept.append(item)
+            again = row.get("again, if obtained before")
+            again = 1.0 if again is None or again != again else min(max(float(again), 0.0), 1.0)
+            repeats = cfg.setdefault("repeats", {})
+            if again < 1.0:
+                entry = repeats.setdefault(pid, {"service": title(pid), "why": ""})
+                entry["repeat"] = again
+            elif pid in repeats and repeats[pid].get("repeat", 1.0) < 1.0:
+                repeats[pid]["repeat"] = 1.0
         scen["procedures"] = kept
         st.caption("Double-click a cell to change it. To remove a procedure, tick the box at "
                    "the left of its row and press Delete. The order of the rows is the order "
@@ -933,7 +968,8 @@ def run_generation(est: dict) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         manifest = g.write(tmp, s["lang"], {
             "citizens": int(s["citizens"]), "seed": int(s["seed"]), "lang": s["lang"],
-            "rate_scale": float(s["rate_scale"]), "format": fmt, "scenarios": "scenarios.json"},
+            "rate_scale": float(s["rate_scale"]), "format": fmt, "scenarios": "scenarios.json",
+            "repeats": "in scenarios.json" if cfg.get("repeats") else "none"},
             fmt, True, writing)
         with open(os.path.join(tmp, "scenarios.json"), "w", encoding="utf-8",
                   newline="\n") as f:
@@ -985,6 +1021,19 @@ def view_inspect() -> None:
                f"{m['instances_by_origin']['background']:,} are background (unrelated one-off "
                "uses, set under Population). Outcomes: "
                + ", ".join(f"{v:,} {k}" for k, v in m["outcomes"].items()) + ".")
+    if "life_events" in m:
+        with st.expander("Life events drawn, and those that left no request"):
+            st.caption("A life event is drawn at its rate. It leaves no request when every "
+                       "procedure of its scenario is skipped by chance, or had already been "
+                       "obtained in an earlier life event and, by its repeat likelihood, is "
+                       "not requested again. Only life events with a request are episodes. "
+                       "The last column counts requests, not life events: one life event "
+                       "can leave out one request and make others.")
+            st.table(pd.DataFrame(
+                [{"life event": labels.get(k, k), "drawn": v["triggers"],
+                  "with requests": v["episodes"],
+                  "not requested again": v["not requested again"]}
+                 for k, v in m["life_events"].items()]).set_index("life event"))
 
     eps = eps.assign(span=eps.span_days.astype(float), scenario=eps.scenario.map(labels).fillna(
         eps.scenario))
@@ -1057,8 +1106,8 @@ def view_inspect() -> None:
                                          range=["white" if dark() else "black", "transparent"]))
     second = "%Y-%m-%d %H:%M:%S"
     tip = ["case_id", "service", alt.Tooltip("start:T", title="start", format=second),
-           alt.Tooltip("end:T", title="end", format=second), "role", "outcome", "belongs to",
-           "also in"]
+           alt.Tooltip("end:T", title="end", format=second), "attempt",
+           alt.Tooltip("role", title="requested as"), "outcome", "belongs to", "also in"]
 
     def as_table(frame: pd.DataFrame, row: str, note: str) -> None:
         """The marks of the chart as a table: an HTML table, which a keyboard and a
@@ -1070,9 +1119,26 @@ def view_inspect() -> None:
             "End": frame.end.dt.strftime(second).to_numpy(),
             "In this row": (frame.reused.to_numpy() if "reused" in frame.columns
                             else "requested here"),
-            "Belongs to": frame["belongs to"].to_numpy(), "Outcome": frame.outcome.to_numpy()})
+            "Belongs to": frame["belongs to"].to_numpy(),
+            "Role": frame.role.to_numpy(), "Attempt": frame.attempt.to_numpy(),
+            "Outcome": frame.outcome.to_numpy()})
         with st.expander("The timeline as a table"):
-            st.caption(note)
+            if by_episode:
+                how = (" Each row is one episode, or background use. Reading repeated "
+                       "requests: the same service with attempt 1, then 2, in one row is a "
+                       "retry after a failed or abandoned request; different services in one "
+                       "row are distinct requests of that life event, as its goal or as "
+                       "evidence (Role); the same service in two rows is a request made "
+                       "again for another life event, unless In this row says it is reused, "
+                       "when it is one request that serves both.")
+            else:
+                how = (" Each row is one service. Reading repeated requests: in one row, "
+                       "attempts 1, then 2, that belong to the same episode are a retry "
+                       "after a failed or abandoned request; requests that belong to "
+                       "different episodes, or to background use, were made again for "
+                       "another reason. Role says whether a request was the goal of its "
+                       "episode or evidence for another request.")
+            st.caption(note + how)
             st.table(table.set_index("Row"))
 
     if by_episode:
@@ -1885,7 +1951,13 @@ def refresh_from_mitos() -> None:
                               f"about {duration(max(left, 1))} left"
                               + (f" · {failed} failed" if failed else ""))
 
-            failed = build_catalogue.download(cache, progress)
+            try:
+                failed = build_catalogue.download(cache, progress)
+            except (OSError, ValueError) as exc:
+                area.error(f"MITOS did not answer properly ({exc}), so the catalogue was not "
+                           "changed. Press Refresh again in a few minutes; what was fetched "
+                           "is kept.")
+                return
             if failed:
                 area.error(f"{len(failed)} documents could not be fetched, so the catalogue "
                            "was not changed: a missing procedure would look withdrawn. Press "
@@ -1915,7 +1987,9 @@ def refresh_from_mitos() -> None:
         ss.pop("result", None)
         ss.version += 1
         ss.refreshed = (f"Catalogue replaced: {len(r['new'])} new, {len(r['withdrawn'])} "
-                        f"withdrawn, {len(r['changed'])} changed. Details are below.")
+                        f"withdrawn, {len(r['changed'])} changed"
+                        + (f", {len(r['translated'])} with new English step names"
+                           if r["translated"] else "") + ". Details are below.")
         st.rerun()
 
 
@@ -1940,7 +2014,10 @@ def view_catalogue() -> None:
             r = json.load(f)
         st.subheader(f"What changed on {r['to']}")
         st.write(f"Compared with {r['from']}: {len(r['new'])} new, {len(r['withdrawn'])} "
-                 f"withdrawn and {len(r['changed'])} changed procedures.")
+                 f"withdrawn and {len(r['changed'])} changed procedures."
+                 + (f" {len(r['translated'])} procedures have new English step names, so a "
+                    "log made now does not use the same English labels."
+                    if r.get("translated") else ""))
         if r["scenarios"]:
             st.markdown("**Bundled scenarios affected**")
             st.dataframe(pd.DataFrame([{
@@ -1950,8 +2027,9 @@ def view_catalogue() -> None:
                 hide_index=True, width="stretch")
         else:
             st.write("No bundled scenario is affected.")
-        for key, head in (("new", "New"), ("withdrawn", "Withdrawn"), ("changed", "Changed")):
-            if r[key]:
+        for key, head in (("new", "New"), ("withdrawn", "Withdrawn"), ("changed", "Changed"),
+                          ("translated", "New English step names")):
+            if r.get(key):
                 with st.expander(f"{head}: {len(r[key])}"):
                     st.dataframe(pd.DataFrame([{
                         "id": x["id"], "procedure": x["title"],

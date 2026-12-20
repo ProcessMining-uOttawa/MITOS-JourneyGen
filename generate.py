@@ -37,6 +37,7 @@ __version__ = "1.1.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAY = 86400.0
+_ID = re.compile(r"[0-9]{1,12}")       # a MITOS procedure id
 
 # The one step of a log that MITOS does not publish. A request made without
 # evidence it requires is refused; when the procedure's step tree has no
@@ -101,6 +102,39 @@ def weighted(rng: random.Random, table: dict):
         total += table[k]
         cum.append(total)
     return keys[bisect.bisect_left(cum, rng.random() * total)]
+
+
+def load_repeats(path: str | None) -> dict:
+    """The repeat likelihoods of ``path`` (``repeats.json``), by procedure id:
+    ``{"466053": {"repeat": 0.05, "service": "...", "why": "..."}}``. None or
+    an empty path gives none: every service may be requested again."""
+    if not path:
+        return {}
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    if not isinstance(doc, dict) or "services" not in doc:
+        raise ValueError(f"{path} has no \"services\" entry; it should read "
+                         '{"services": {"466053": {"repeat": 0.05}}}.')
+    return doc["services"]
+
+
+def repeats_for(cfg: dict, scenarios: str | None, repeats: str | None,
+                no_repeats: bool) -> tuple[dict, str]:
+    """The repeat likelihoods of a command-line run, and how the manifest
+    names them. ``--no-repeats`` gives none. Otherwise a file given with
+    ``--repeats`` wins, then the likelihoods saved in the scenarios file (a
+    project). Without either, the bundled scenarios use ``repeats.json``; a
+    scenarios file given with ``--scenarios`` runs without, as the app runs a
+    project saved without them, so that it gives the log it gave before."""
+    if no_repeats:
+        return {}, "none"
+    if repeats:
+        return load_repeats(repeats), os.path.basename(repeats)
+    if "repeats" in cfg:
+        return cfg["repeats"], "in " + os.path.basename(scenarios or "scenarios.json")
+    if scenarios is None:
+        return load_repeats(os.path.join(HERE, "repeats.json")), "repeats.json"
+    return {}, "none"
 
 
 class Catalogue:
@@ -230,6 +264,12 @@ class Generator:
         self.instances: list = []
         self.episodes: list = []
         self.n_events = 0
+        # The likelihood that a citizen who already obtained a service in an
+        # earlier life event requests it again (a missing service: 1, always).
+        self.repeat = {pid: float(entry["repeat"])
+                       for pid, entry in cfg.get("repeats", {}).items()}
+        self.triggers: dict = {}            # life events drawn, by scenario
+        self.not_again: dict = {}           # requests left out as repeats, by scenario
 
     # -- one service instance ------------------------------------------------
     def instance(self, citizen: dict, pid: str, t: dt.datetime, lacking: bool = False,
@@ -351,6 +391,40 @@ class Generator:
             t = inst["end"] + dt.timedelta(days=rng.uniform(*b["retry_delay_days"]))
         return None
 
+    @staticmethod
+    def obtained_before(citizen: dict, pid: str, ep: dict, when: dt.datetime) -> bool:
+        """Whether ``citizen`` had obtained ``pid`` by ``when`` in a life event
+        other than ``ep``: a completed request, as a goal or as evidence, that
+        ended by then. Background use does not count."""
+        return any(inst["pid"] == pid and inst["episode"] is not None
+                   and inst["episode"] is not ep and inst["end"] <= when
+                   for inst in citizen["held"])
+
+    def again(self, citizen: dict, pid: str, ep: dict, when: dt.datetime) -> bool:
+        """Whether ``citizen`` requests ``pid`` in life event ``ep``, judged at
+        ``when``, the moment the life event happens. Always for a service they
+        had not obtained in an earlier life event by then; otherwise with the
+        service's repeat likelihood.
+
+        Life events are simulated in the order they happen, and only what
+        ended by ``when`` counts, so no life event knows about a request that
+        ends after it. Nothing is drawn when the likelihood is 1, so a
+        configuration without likelihoods gives the log it gave before they
+        existed."""
+        likelihood = self.repeat.get(pid, 1.0)
+        if likelihood >= 1.0 or not self.obtained_before(citizen, pid, ep, when):
+            return True
+        return self.rng.random() < likelihood
+
+    def life_event_counts(self) -> dict:
+        """By scenario: life events drawn ("triggers"), those that left at least
+        one request ("episodes"), and requests left out because the citizen had
+        obtained the service before ("not requested again")."""
+        return {s["id"]: {"triggers": self.triggers.get(s["id"], 0),
+                          "episodes": sum(1 for e in self.episodes if e["scenario"] == s["id"]),
+                          "not requested again": self.not_again.get(s["id"], 0)}
+                for s in self.cfg["scenarios"]}
+
     # -- one life event --------------------------------------------------------
     def episode(self, citizen: dict, scen: dict, trigger: dt.datetime) -> None:
         """One life event of ``citizen`` at ``trigger``: starts the procedures of
@@ -359,6 +433,7 @@ class Generator:
         rng = self.rng
         ep = {"id": len(self.episodes) + 1, "citizen": citizen, "scenario": scen["id"],
               "trigger": trigger}
+        self.triggers[scen["id"]] = self.triggers.get(scen["id"], 0) + 1
         before = len(self.instances)
         done: dict = {}
         for item in scen["procedures"]:
@@ -367,6 +442,10 @@ class Generator:
             after = item.get("after", [])
             if any(a not in done for a in after):
                 continue  # a prerequisite was skipped, unsuccessful or abandoned
+            if not self.again(citizen, item["id"], ep, trigger):
+                # obtained in an earlier life event, and not requested again
+                self.not_again[scen["id"]] = self.not_again.get(scen["id"], 0) + 1
+                continue
             lo, hi = item["delay_days"]
             ready = max([trigger] + [done[a] for a in after])
             ready += dt.timedelta(days=lo + (hi - lo) * rng.random() ** 2)
@@ -582,6 +661,7 @@ class Generator:
             "episodes_by_scenario": {s["id"]: sum(1 for e in self.episodes
                                                   if e["scenario"] == s["id"])
                                      for s in self.cfg["scenarios"]},
+            "life_events": self.life_event_counts(),
             "instances_by_origin": {o: sum(1 for i in self.instances if i["origin"] == o)
                                     for o in ("scenario", "background")},
             "outcomes": outcomes,
@@ -626,6 +706,17 @@ def check(cat: Catalogue, cfg: dict) -> list:
             out.append(f"Background service {pid} {why}.")
     if cfg["background"]["rate_per_year"] > 0 and not cfg["background"]["services"]:
         out.append("Background use has a rate but no service to draw from.")
+    repeats = cfg.get("repeats", {})
+    if not isinstance(repeats, dict):
+        out.append('Repeat likelihoods must be written by procedure id, as '
+                   '{"466053": {"repeat": 0.05}}.')
+        repeats = {}
+    for pid, entry in repeats.items():
+        if not _ID.fullmatch(str(pid)):
+            out.append(f"Repeat likelihoods: {pid!r} is not a MITOS procedure id.")
+        elif not (isinstance(entry, dict) and number(entry.get("repeat"))):
+            out.append(f"Repeat likelihoods: {pid} is written {json.dumps(entry)}; write it "
+                       f'as "{pid}": {{"repeat": 0.05}}, with a number from 0 to 1.')
     out += _out_of_range(cfg)
     if sum(cfg["population"]["age_groups"].values()) <= 0:
         out.append("Every age group has a share of zero, so there are no citizens.")
@@ -642,13 +733,14 @@ LIMITS = {"years": 10, "life_event_rate": 2.0, "background_rate": 50.0,
           "evidence_validity_days": 36500}
 
 
+def number(x) -> bool:
+    """A number a range can be checked on (NaN and infinity then fail it)."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
 def _out_of_range(cfg: dict) -> list:
     """Values outside what a run can handle, as sentences."""
     out = []
-
-    def number(x):
-        # NaN and infinity fail the range comparison below
-        return isinstance(x, (int, float)) and not isinstance(x, bool)
 
     def within(value, low, high, what):
         if not number(value) or not low <= value <= high:
@@ -681,6 +773,10 @@ def _out_of_range(cfg: dict) -> list:
                 within(item["p"], 0, 1, f"{name}: the chance of {item['id']}")
             for d in item.get("delay_days", []):
                 within(d, 0, LIMITS["delay_days"], f"{name}: a delay of {item['id']}")
+    repeats = cfg.get("repeats", {})
+    for pid, entry in (repeats.items() if isinstance(repeats, dict) else []):
+        if isinstance(entry, dict) and number(entry.get("repeat")):
+            within(entry["repeat"], 0, 1, f"The repeat likelihood of {pid}")
     return out
 
 
@@ -806,6 +902,11 @@ def review(cat: Catalogue, cfg: dict, n_citizens: int | None = None,
         say("background", "warning", f"A citizen makes {bg['rate_per_year']:.0f} unrelated uses "
             "a year, more than one a month. Bundles will be hard to see under that.")
 
+    for pid in cfg.get("repeats", {}):
+        if pid not in cat.procedures:
+            say("repeats", "note", f"A repeat likelihood is set for procedure {pid}, which is "
+                "not in this catalogue (MITOS may have withdrawn it). It is not used.")
+
     if rate_scale > 1:
         say("run", "note" if rate_scale <= 3 else "warning",
             f"Life-event rates are multiplied by {rate_scale:g}. That is a stress test: "
@@ -848,8 +949,10 @@ def describe(cat: Catalogue, cfg: dict) -> None:
         print(f"\n{scen['id']}: {scen['label']}")
         for item in scen["procedures"]:
             p = cat.procedures[item["id"]]
+            again = cfg.get("repeats", {}).get(item["id"], {}).get("repeat", 1.0)
             print(f"  {item['id']}  p={item['p']:<4}  {cat.title(item['id'])}"
-                  f"  [{len(p['steps'])} steps, {len(p['digital_steps'])} digital]")
+                  f"  [{len(p['steps'])} steps, {len(p['digital_steps'])} digital]"
+                  + (f"  again if obtained before: {again:.0%}" if again < 1 else ""))
             for req in p["requires"]:
                 chance = scen.get("evidence", {}).get(
                     req["id"], b["alternative_evidence_probability"] if req["alternative"]
@@ -894,9 +997,17 @@ def main() -> None:
     ap.add_argument("--rate-scale", type=float, default=1.0,
                     help="multiply every life-event rate, to make episodes of one "
                          "citizen overlap more often (a stress test)")
-    ap.add_argument("--scenarios", default=os.path.join(HERE, "scenarios.json"),
+    ap.add_argument("--scenarios",
                     help="life-event scenarios, population and behaviour "
-                         "(default scenarios.json)")
+                         "(default scenarios.json, with repeats.json)")
+    ap.add_argument("--repeats",
+                    help="how likely a citizen requests again a service they obtained in "
+                         "an earlier life event, by service. The bundled scenarios use "
+                         "repeats.json; a scenarios file given with --scenarios uses the "
+                         "likelihoods saved in it, or none")
+    ap.add_argument("--no-repeats", action="store_true",
+                    help="no repeat likelihoods: every service may be requested again, as "
+                         "before release 1.2.0")
     ap.add_argument("--catalogue", default=os.path.join(HERE, "catalogue.json.gz"),
                     help="MITOS catalogue snapshot (default catalogue.json.gz)")
     ap.add_argument("--translations", default=os.path.join(HERE, "translations_en.json"),
@@ -910,14 +1021,20 @@ def main() -> None:
     with contextlib.suppress(AttributeError, OSError, ValueError):
         sys.stdout.reconfigure(encoding="utf-8")
     cat = Catalogue(args.catalogue, args.translations)
-    with open(args.scenarios, encoding="utf-8") as f:
+    with open(args.scenarios or os.path.join(HERE, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
+    try:
+        cfg["repeats"], repeats = repeats_for(cfg, args.scenarios, args.repeats,
+                                              args.no_repeats)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Cannot read the repeat likelihoods: {exc}") from exc
+    problems = check(cat, cfg)
+    if problems:
+        raise SystemExit(f"Cannot {'describe' if args.describe else 'generate'}:\n  "
+                         + "\n  ".join(problems))
     if args.describe:
         describe(cat, cfg)
         return
-    problems = check(cat, cfg)
-    if problems:
-        raise SystemExit("Cannot generate:\n  " + "\n  ".join(problems))
     warnings = [r for r in review(cat, cfg, args.citizens, args.rate_scale)
                 if r["level"] == "warning"]
     if warnings:
@@ -937,7 +1054,9 @@ def main() -> None:
     manifest = gen.write(args.out, args.lang, {
         "citizens": args.citizens, "seed": args.seed, "lang": args.lang,
         "rate_scale": args.rate_scale, "format": args.format,
-        "scenarios": os.path.basename(args.scenarios)}, args.format, args.gzip)
+        "scenarios": os.path.basename(args.scenarios or "scenarios.json"),
+        "repeats": repeats},
+        args.format, args.gzip)
     print(json.dumps({k: v for k, v in manifest.items() if k not in ("arguments", "catalogue")},
                      indent=1))
     print("written to", args.out)

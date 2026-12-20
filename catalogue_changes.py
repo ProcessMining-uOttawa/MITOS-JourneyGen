@@ -3,7 +3,8 @@
     python catalogue_changes.py OLD.json.gz NEW.json.gz
 
 Compares what the generator uses of each procedure: its titles, owner,
-validity, the two step trees and the evidence links. MITOS's own update
+validity, the two step trees and the evidence links, and, reported apart,
+the English it writes for the steps. MITOS's own update
 dates are no guide, because automated bulk edits touch most procedures every
 week; only a difference in content counts here.
 
@@ -66,6 +67,27 @@ def differences(a: dict, b: dict) -> list:
     return out
 
 
+def _extra_strings() -> dict:
+    """The English of ``translations_en.json``, which fills in what MITOS lacks."""
+    try:
+        with open(os.path.join(HERE, "translations_en.json"), encoding="utf-8") as f:
+            return json.load(f).get("strings", {})
+    except OSError:
+        return {}
+
+
+def english(p: dict, official: dict, extra: dict) -> list:
+    """The English labels the generator writes for procedure ``p``: the name,
+    role and method of every step, from MITOS's own English, else from the
+    translations, else the Greek."""
+    out = []
+    for s in p["steps"] + p["digital_steps"]:
+        for key in ("title", "role", "how"):
+            text = (s[key] or "").strip()
+            out.append(official.get(text) or extra.get(text) or text)
+    return out
+
+
 def compare(old: dict, new: dict, scenarios: dict | None = None) -> dict:
     """What changed from catalogue ``old`` to ``new``: dates, new, withdrawn and
     changed procedures (with :func:`differences`), and, given ``scenarios``,
@@ -75,26 +97,28 @@ def compare(old: dict, new: dict, scenarios: dict | None = None) -> dict:
     title = lambda p: p["title_en"] or p["title"]  # noqa: E731
     added = sorted(set(pn) - set(po))
     withdrawn = sorted(set(po) - set(pn))
-    changed = {}
+    changed, translated = {}, []
+    extra = _extra_strings()
     for pid in sorted(set(po) & set(pn)):
         why = differences(po[pid], pn[pid])
         if why:
             changed[pid] = why
+        # English that MITOS changed without changing the procedure: the
+        # labels of a log made with the new catalogue are not the same
+        if english(po[pid], old["official_en"], extra) != english(pn[pid], new["official_en"],
+                                                                  extra):
+            translated.append(pid)
     result = {
         "from": old["retrieved"], "to": new["retrieved"],
         "procedures": len(pn),
         "new": [{"id": i, "title": title(pn[i])} for i in added],
         "withdrawn": [{"id": i, "title": title(po[i])} for i in withdrawn],
         "changed": [{"id": i, "title": title(pn[i]), "what": changed[i]} for i in changed],
+        "translated": [{"id": i, "title": title(pn[i])} for i in translated],
         "scenarios": [],
     }
     if scenarios:
-        english = set(new["official_en"])
-        try:
-            with open(os.path.join(HERE, "translations_en.json"), encoding="utf-8") as f:
-                english |= set(json.load(f).get("strings", {}))
-        except OSError:
-            pass
+        known = set(new["official_en"]) | set(extra)
         groups = [(s["label"], [x["id"] for x in s["procedures"]]) for s in scenarios["scenarios"]]
         groups.append(("Background services", list(scenarios["background"]["services"])))
         for label, ids in groups:
@@ -112,7 +136,7 @@ def compare(old: dict, new: dict, scenarios: dict | None = None) -> dict:
                             w.startswith(("steps", "digital steps", "evidence", "validity"))
                             for w in changed[qid]):
                         missing = sum(1 for s in pn[qid]["steps"] + pn[qid]["digital_steps"]
-                                      if s["title"] and s["title"].strip() not in english
+                                      if s["title"] and s["title"].strip() not in known
                                       and not pn[qid]["title_en"])
                         what = list(changed[qid])
                         if missing:
@@ -127,7 +151,7 @@ def compare(old: dict, new: dict, scenarios: dict | None = None) -> dict:
                 seen.add(key)
                 unique.append(row)
         result["scenarios"] = unique
-    result["any"] = bool(added or withdrawn or changed)
+    result["any"] = bool(added or withdrawn or changed or translated)
     return result
 
 
@@ -135,7 +159,9 @@ def markdown(r: dict, limit: int = 40) -> str:
     """The comparison ``r`` as a Markdown section, at most ``limit`` rows per list."""
     lines = [f"## {r['to']}", "",
              f"Compared with {r['from']}: {len(r['new'])} new, {len(r['withdrawn'])} withdrawn, "
-             f"{len(r['changed'])} changed, of {r['procedures']} procedures.", ""]
+             f"{len(r['changed'])} changed, of {r['procedures']} procedures."
+             + (f" {len(r.get('translated', []))} have new English step names."
+                if r.get("translated") else ""), ""]
     if r["scenarios"]:
         lines += ["**Bundled scenarios affected**", ""]
         for row in r["scenarios"]:
@@ -145,8 +171,9 @@ def markdown(r: dict, limit: int = 40) -> str:
         lines.append("")
     else:
         lines += ["No bundled scenario is affected.", ""]
-    for key, head in (("new", "New"), ("withdrawn", "Withdrawn"), ("changed", "Changed")):
-        rows = r[key]
+    for key, head in (("new", "New"), ("withdrawn", "Withdrawn"), ("changed", "Changed"),
+                      ("translated", "New English step names")):
+        rows = r.get(key, [])
         if not rows:
             continue
         lines += [f"**{head}**", ""]
@@ -200,7 +227,8 @@ def main() -> None:
                  "looks like a failed download rather than MITOS withdrawing them; nothing "
                  "was written. Use --force if it is real.")
     summary = (f"{len(r['new'])} new, {len(r['withdrawn'])} withdrawn, "
-               f"{len(r['changed'])} changed")
+               f"{len(r['changed'])} changed"
+               + (f", {len(r['translated'])} with new English" if r["translated"] else ""))
     print(f"{r['from']} to {r['to']}: {summary}; "
           f"{len(r['scenarios'])} points in the bundled scenarios")
     if r["any"]:

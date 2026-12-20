@@ -28,6 +28,11 @@ jobs:
           - {os: windows-latest, python: "3.12"}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # the catalogue-<date> tags: the reference datasets are checked
+          # against the catalogue they were made with
+          fetch-depth: 0
+          fetch-tags: true
 
       - uses: actions/setup-python@v7
         with:

@@ -1,0 +1,15 @@
+{
+ "about": "How likely a citizen who already obtained a service in an earlier life event (as its goal or as evidence, completed by the moment the new life event happens) requests it again, from 0 (never) to 1 (as often as the life event recurs). Write each as \"<procedure id>\": {\"repeat\": <0 to 1>, \"service\": ..., \"why\": ...}. A service that is not listed is requested again every time, as in releases before 1.2.0. Retries inside one life event are not repeats: an unsuccessful or abandoned request is retried whatever this file says. The values are assumptions of this dataset, like the scenarios; add a service when you know something about it, and say why.",
+ "services": {
+  "466053": {
+   "repeat": 0.05,
+   "service": "Granting of basic old-age pension for private-sector employees",
+   "why": "The private-sector old-age pension is granted once. A small value stands for people who retire a second time from another career (the military, education) that the retirement scenario does not list as procedures of their own."
+  },
+  "334740": {
+   "repeat": 0.1,
+   "service": "Registration of first-year students",
+   "why": "Most students register as first-years once; some start a second degree. The services that follow registration in the scenario wait for it, so they are left out with it."
+  }
+ }
+}
