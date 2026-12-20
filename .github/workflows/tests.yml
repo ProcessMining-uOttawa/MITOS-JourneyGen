@@ -59,9 +59,11 @@ jobs:
         # .coveragerc says what is measured; below 85% the job fails. Before a
         # release (a ref is given), a test marked as an expected failure must
         # pass instead: out/ in particular must be reproduced.
+        # pytest reads PYTEST_ADDOPTS itself, on every runner's shell (Windows
+        # runs PowerShell, where $STRICT would not be the variable)
         env:
-          STRICT: ${{ inputs.ref && '--runxfail' || '' }}
-        run: python -m pytest tests -q -rs --cov --cov-report=term --cov-fail-under=85 $STRICT
+          PYTEST_ADDOPTS: ${{ inputs.ref && '--runxfail' || '' }}
+        run: python -m pytest tests -q -rs --cov --cov-report=term --cov-fail-under=85
 
   security:
     name: Security scan (bandit)
