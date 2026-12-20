@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import gzip
+import inspect
 import io
 import json
 import os
@@ -792,6 +793,11 @@ def view_population() -> None:
 
 
 RATE = "per year"
+# Rows that can be deleted but not added: Streamlit offers it in recent versions
+# only (which need Python 3.11), and older ones fall back to adding and deleting.
+DELETE_ONLY = ("delete" if "delete" in str(getattr(
+    inspect.signature(st.data_editor).parameters.get("num_rows"), "annotation", ""))
+    else "dynamic")
 
 
 def background_table(bg: dict, groups: list) -> None:
@@ -841,7 +847,7 @@ def background_table(bg: dict, groups: list) -> None:
         # would turn into rates of their own at its old value.
         ss[f"orig:{key}"] = copy.deepcopy(bg)
     # rows can be deleted; a service is added with the picker below the table
-    edited = table(name, rows, num_rows="delete", disabled=["id", "service"], column_config={
+    edited = table(name, rows, num_rows=DELETE_ONLY, disabled=["id", "service"], column_config={
         "id": st.column_config.TextColumn(width="small"),
         "service": st.column_config.TextColumn(width="medium"),
         RATE: st.column_config.NumberColumn(min_value=0.0, max_value=50.0, step=0.001,
