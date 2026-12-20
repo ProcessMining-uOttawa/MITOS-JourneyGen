@@ -60,6 +60,11 @@ with 1.1.0 still gives the log it gave (checked byte for byte).
 - A failed refresh opens an issue saying how far it got; a rerun carries the
   catalogue of `main` to the deployed app.
 
+**Fixes**
+
+- One citizen's timeline by episode names every row: the names of some
+  rows were lost when the chart's layers were merged (since 1.1.0).
+
 **Code checks and releases**
 
 - Ruff (errors only) and mypy run in CI and report nothing; pip-audit checks

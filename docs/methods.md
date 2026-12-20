@@ -36,13 +36,13 @@ episodes. Overlapping variants where a method has one.
 | Fixed gap, 7 days | 72% | 43% | 54% | 51% | 81% | 0% | – | under 1 s |
 | Fixed gap, 30 days | 58% | 77% | 66% | 75% | 55% | 0% | – | under 1 s |
 | Fixed gap, 90 days | 33% | 96% | 49% | 93% | 33% | 0% | – | under 1 s |
-| Pair mixture | 84% | 94% | 89% | 80% | 79% | 0% | 0% | 7 s |
-| Hawkes process | 91% | 88% | 89% | 81% | 91% | 14% | 4% | 1 s |
-| Latent life events | 86% | 84% | 85% | 76% | 80% | 14% | 1% | 8 s per start |
+| Pair mixture | 84% | 94% | 89% | 80% | 79% | 0% | 0% | 12 s |
+| Hawkes process | 91% | 88% | 89% | 81% | 91% | 14% | 4% | 2.5 s |
+| Latent life events | 86% | 84% | 85% | 76% | 80% | 14% | 1% | 18 s per start |
 | Register only | 93% | 31% | 46% | 39% | 96% | 45% | 2% | under 1 s |
-| Pair mixture + register | 83% | 97% | 89% | 85% | 74% | 55% | 2% | 7 s |
-| Hawkes process + register | 89% | 93% | 91% | 89% | 85% | 82% | 4% | 1 s |
-| Latent life events + register | 85% | 87% | 86% | 81% | 75% | 68% | 3% | 8 s per start |
+| Pair mixture + register | 83% | 97% | 89% | 85% | 74% | 55% | 2% | 12 s |
+| Hawkes process + register | 89% | 93% | 91% | 89% | 85% | 82% | 4% | 2.5 s |
+| Latent life events + register | 85% | 87% | 86% | 81% | 75% | 68% | 3% | 18 s per start |
 
 How to read the columns:
 
@@ -62,7 +62,7 @@ How to read the columns:
   made only of background instances is not counted, in either direction.
 - **Shared found**: of the truly shared instances, those placed in two or more
   journeys. This dataset has only 22 of them, so that column moves a lot by
-  chance; on a log with 779 of them, Hawkes + register found 73%.
+  chance; on a log with 813 of them, Hawkes + register found 75%.
 - **Shared precision**: of the instances a method placed in two or more
   journeys, those that are truly shared. A dash where a method puts no
   instance in two journeys. The register finds shared instances by adding
@@ -221,8 +221,8 @@ to the journey. The A stays in its own journey as well.
 citizen reuses a certificate, the second episode contains no request for it:
 there is no event to learn from, only an absence. The register turns that
 absence into a link. It lifts shared instances found from at most 14% to
-between 55% and 82% on the default dataset, which has only 22 of them, and to 73% for
-Hawkes on a log with 779. It also flags many instances that are not shared:
+between 55% and 82% on the default dataset, which has only 22 of them, and to 75% for
+Hawkes on a log with 813. It also flags many instances that are not shared:
 "shared found" counts the shared instances it finds, not how many of those it
 flags are right.
 

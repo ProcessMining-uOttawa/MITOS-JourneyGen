@@ -209,7 +209,7 @@ than one purpose: 7 belong to one episode and were reused by another, and 15
 are background uses that an episode later reused.
 
 `--rate-scale 4` multiplies every life-event rate. It is a stress test: the
-episodes of one citizen overlap far more often, and about 1 instance in 160 is
+episodes of one citizen overlap far more often, and about 1 instance in 175 is
 shared.
 
 ## Words used here
@@ -677,8 +677,8 @@ Precision and recall are over pairs of instances: "share a journey" against
 control for the number of service pairs tested.
 
 **No log-only method finds the truly shared instances.** With `--rate-scale 4`
-and 10,000 citizens, 779 instances are shared; the overlapping mixture puts 9%
-of them in two journeys, Hawkes 2% and the latent model 2%. Overlap helps by not
+and 10,000 citizens, 813 instances are shared; the overlapping mixture puts 7%
+of them in two journeys, Hawkes 3% and the latent model 2%. Overlap helps by not
 merging two episodes through a bridge, not by recognising a reused certificate.
 A reuse leaves no event: the second episode simply lacks a request.
 
@@ -715,7 +715,7 @@ Read these numbers with care. The generator built its bundles from the same
 evidence links, so the register fits this data better than it would fit real
 logs, where not every requirement is exercised and not every dependency is
 written down. The default dataset has only 22 shared instances; with
-`--rate-scale 4` and 10,000 citizens (779 of them) Hawkes + register finds 73%.
+`--rate-scale 4` and 10,000 citizens (813 of them) Hawkes + register finds 75%.
 
 ## From journeys to an answer
 
