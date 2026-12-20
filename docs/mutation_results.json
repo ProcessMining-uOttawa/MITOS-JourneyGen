@@ -295,6 +295,20 @@
    "bug": "every background service is picked equally often",
    "verdict": "killed",
    "caught_by": "FAILED tests/test_generator_rules.py::test_each_background_service_is_requested_at_its_own_yearly_rate"
+  },
+  {
+   "n": 43,
+   "file": "ocel_export.py",
+   "bug": "the evaluation OCEL loses the reuse of a request by another episode",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_ocel_export.py::test_discovery_and_evaluation_share_events_but_only_evaluation_recovers_membership"
+  },
+  {
+   "n": 44,
+   "file": "ocel_export.py",
+   "bug": "the portal OCEL, given to a method, carries the ground truth",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_ocel_export.py::test_discovery_and_evaluation_share_events_but_only_evaluation_recovers_membership"
   }
  ]
 }
