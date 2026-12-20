@@ -466,9 +466,10 @@ def test_the_bundled_background_rates_say_where_they_come_from():
     assert "rate_per_year" not in BUNDLED["background"]
     for pid, entry in services.items():
         assert entry["source"].strip() and pid in CAT.procedures, pid
-    # by far the most frequent unrelated request (issue 23)
-    assert services[SOLEMN]["per_year"] == max(e["per_year"] for e in services.values())
-    assert services[SOLEMN]["per_year"] >= 1
+    # by far the most frequent unrelated request, from GRNET's count (issue 23)
+    others = [e["per_year"] for pid, e in services.items() if pid != SOLEMN]
+    assert services[SOLEMN]["per_year"] > 3 * max(others)
+    assert "GRNET" in services[SOLEMN]["source"] and "GRNET" in services[AUTHORISATION]["source"]
     assert not g.check(CAT, BUNDLED)
 
 

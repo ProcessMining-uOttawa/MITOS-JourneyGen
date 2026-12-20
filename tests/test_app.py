@@ -503,8 +503,8 @@ def test_background_rates_are_shown_per_service_with_their_sources():
     at = go(start(), "Population")
     shown = background_shown(at).set_index("id")
     assert {"per year", "source"} <= set(shown.columns)
-    assert shown.loc["265882", "per year"] == 2.0          # solemn declaration
-    assert shown.loc["265882", "source"].startswith("Provisional")
+    assert shown.loc["265882", "per year"] == 0.94         # solemn declaration
+    assert shown.loc["265882", "source"].startswith("GRNET")
     assert any("unrelated requests per citizen and year" in c.value for c in at.caption)
     next(t for t in at.toggle if t.label == "Rates differ by age group").set_value(True).run()
     assert not at.exception, at.exception
