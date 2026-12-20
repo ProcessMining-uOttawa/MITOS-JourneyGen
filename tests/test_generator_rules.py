@@ -117,7 +117,7 @@ def evidence_never_obtained(tmp_path, steps_of_b=1, **behaviour):
     with gzip.open(path, "wt", encoding="utf-8") as f:
         json.dump(raw, f)
     cfg = copy.deepcopy(BUNDLED)
-    cfg["background"].update(rate_per_year=0, services={})
+    cfg["background"]["services"] = {}
     cfg["behaviour"].update({**dict(abandon_probability=1, retry_probability=0,
                                     evidence_probability=1, reuse_evidence_probability=0),
                              **behaviour})
@@ -392,3 +392,108 @@ def test_an_explicit_scenarios_file_without_likelihoods_runs_without_them():
     assert g.repeats_for(saved, "project.json", None, False) == (saved["repeats"],
                                                                  "in project.json")
     assert g.repeats_for(saved, "project.json", None, True) == ({}, "none")
+
+
+# -- background use: a yearly rate per service ----------------------------------
+SOLEMN, AUTHORISATION, PASSPORT_PHOTO = "265882", "621658", "654156"
+
+
+def background_only(services, citizens=3000, seed=5):
+    """Background use alone, with these per-service entries, over two years."""
+    cfg = copy.deepcopy(BUNDLED)
+    for s in cfg["scenarios"]:
+        s["rate_per_year"] = {}
+    cfg["background"] = {"services": services}
+    gen = g.Generator(CAT, cfg, seed)
+    gen.run(citizens)
+    return gen, citizens * cfg["window"]["years"]
+
+
+def yearly(gen, person_years, pid):
+    """Background requests of ``pid`` per person-year."""
+    return sum(1 for i in gen.instances
+               if i["pid"] == pid and i["origin"] == "background") / person_years
+
+
+def test_each_background_service_is_requested_at_its_own_yearly_rate():
+    gen, years = background_only({SOLEMN: {"per_year": 2.0, "source": "test"},
+                                  AUTHORISATION: {"per_year": 0.5, "source": "test"},
+                                  PASSPORT_PHOTO: {"per_year": 0, "source": "test"}})
+    assert yearly(gen, years, SOLEMN) == pytest.approx(2.0, rel=0.06)
+    assert yearly(gen, years, AUTHORISATION) == pytest.approx(0.5, rel=0.08)
+    assert yearly(gen, years, PASSPORT_PHOTO) == 0
+
+
+def test_changing_one_background_rate_leaves_the_others_alone():
+    rates = []
+    for solemn in (1.0, 4.0):
+        gen, years = background_only({SOLEMN: {"per_year": solemn, "source": "test"},
+                                      AUTHORISATION: {"per_year": 0.5, "source": "test"}})
+        rates.append(yearly(gen, years, AUTHORISATION))
+    assert rates[0] == pytest.approx(0.5, rel=0.08) and rates[1] == pytest.approx(0.5, rel=0.08)
+
+
+def test_a_background_rate_can_differ_by_age_group():
+    gen, years = background_only({SOLEMN: {"per_year": 1.0, "source": "test",
+                                           "by_age": {"75+": 0, "18-29": 3.0}}})
+    by_age = {}
+    for i in gen.instances:
+        by_age.setdefault(i["citizen"]["age"], 0)
+        by_age[i["citizen"]["age"]] += 1
+    assert "75+" not in by_age                          # not requested by that group at all
+    people = {}
+    for i in gen.instances:
+        people.setdefault(i["citizen"]["age"], set()).add(i["citizen"]["id"])
+    # among citizens who requested it, the young request it about three times as often
+    young, middle = (by_age[a] / len(people[a]) for a in ("18-29", "45-59"))
+    assert young > 2 * middle
+
+
+def test_background_rates_are_checked():
+    cfg = copy.deepcopy(BUNDLED)
+    for wrong, words in [({"per_year": "often"}, "per_year"), (2.0, "per_year"),
+                         ({"per_year": 1, "by_age": {"teen": 1}}, "teen"),
+                         ({"per_year": 1, "by_age": {"30-44": -1}}, "30-44"),
+                         ({"per_year": 10 ** 6}, "background")]:
+        cfg["background"] = {"services": {SOLEMN: wrong}}
+        assert any(words in p for p in g.check(CAT, cfg)), wrong
+    cfg["background"] = {"rate_per_year": 1.5, "services": {SOLEMN: {"per_year": 1}}}
+    assert any("rate_per_year" in p for p in g.check(CAT, cfg))   # two formats at once
+
+
+def test_the_bundled_background_rates_say_where_they_come_from():
+    services = BUNDLED["background"]["services"]
+    assert "rate_per_year" not in BUNDLED["background"]
+    for pid, entry in services.items():
+        assert entry["source"].strip() and pid in CAT.procedures, pid
+    # by far the most frequent unrelated request (issue 23)
+    assert services[SOLEMN]["per_year"] == max(e["per_year"] for e in services.values())
+    assert services[SOLEMN]["per_year"] >= 1
+    assert not g.check(CAT, BUNDLED)
+
+
+def test_the_background_table_of_the_app_becomes_rates_per_service():
+    groups = list(BUNDLED["population"]["age_groups"])
+    old = {"rate_per_year": 1.5, "services": {SOLEMN: 10, AUTHORISATION: 5}}  # release 1.1.0
+    rows = [{"id": SOLEMN, "per year": 3.0, "source": "GRNET 2025",
+             "18-29": None, "75+": 0.5},
+            {"id": AUTHORISATION, "per year": float("nan"), "source": None},
+            {"id": None, "per year": 1.0, "source": "a row added, no service"}]
+    new = g.background_from_table(rows, old, groups, by_age=True,
+                                  names={SOLEMN: "Solemn declaration"})
+    assert "rate_per_year" not in new
+    assert new["services"][SOLEMN] == {"per_year": 3.0, "service": "Solemn declaration",
+                                       "source": "GRNET 2025", "by_age": {"75+": 0.5}}
+    assert new["services"][AUTHORISATION]["per_year"] == 0.0
+    assert set(new["services"]) == {SOLEMN, AUTHORISATION}
+    assert not g.check(CAT, dict(copy.deepcopy(BUNDLED), background=new))
+    # the age columns show the general rate where no group has its own: a cell
+    # left at the previous rate follows a new one, a changed cell is kept
+    shown = {"id": SOLEMN, "per year": 4.0, "source": "x", "18-29": 3.0, "30-44": 1.5,
+             "75+": 0.5}
+    moved = g.background_from_table([shown], new, groups, by_age=True)
+    assert moved["services"][SOLEMN]["by_age"] == {"30-44": 1.5, "75+": 0.5}
+    # with the age columns hidden, rates by age set earlier are kept
+    again = g.background_from_table([dict(rows[0], **{"per year": 2.0})], new,
+                                    groups, by_age=False)
+    assert again["services"][SOLEMN]["by_age"] == {"75+": 0.5}

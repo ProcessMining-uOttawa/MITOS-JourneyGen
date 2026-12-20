@@ -760,33 +760,99 @@ def view_population() -> None:
 
     st.subheader("Background use")
     st.markdown("Besides life events, every citizen uses services for unrelated reasons: one "
-                "certificate here, one authorisation there. Each such use is one service "
-                "instance, of a service drawn from the list below, at a random time in the "
-                "window, independently of any life event.")
+                "certificate here, one solemn declaration there. Each such use is one service "
+                "instance, at a random time in the window, independently of any life event. "
+                "Each service below has its own rate: **how many times a year an average "
+                "citizen requests it** for such a reason. Usage statistics give it directly "
+                "(requests in a year divided by the population); say where it comes from.")
     st.caption("They are often the same services that scenarios pull in as evidence, which is "
                "what makes the problem hard: nothing in the log tells a background certificate "
                "from one requested for a life event. An episode may also reuse a certificate "
                "the citizen obtained this way; the ground truth then assigns that instance to "
                "the episode as well. More background makes bundles harder to see; none "
-               "makes the problem trivial. With the defaults, background use is more than half "
-               "of the instances.")
+               "makes the problem trivial.")
     show_remarks(remarks("background"))
-    bg["rate_per_year"] = st.number_input("Uses per citizen and year", 0.0, 50.0,
-                                          float(bg["rate_per_year"]), 0.1)
-    services = table(f"bg:{len(bg['services'])}", lambda: pd.DataFrame({
-        "id": list(bg["services"]), "service": [title(i) for i in bg["services"]],
-        "weight": [float(v) for v in bg["services"].values()]}),
-        num_rows="dynamic", disabled=["id", "service"])
-    got = {str(r["id"]): float(r["weight"] or 0) for r in services.to_dict("records")
-           if r["id"] in bg["services"] and (r["weight"] or 0) > 0}
-    if got:
-        bg["services"] = got
+    background_table(bg, list(pop["age_groups"]))
+    st.caption(f"In all, about **{gen.background_per_year(cfg):.2f} unrelated requests per "
+               "citizen and year**, over the age groups of the population.")
     with st.expander("Add a background service"):
         pid = pick_procedure("Search the MITOS procedures", "bgadd")
         if pid and st.button("Add as background"):
-            bg["services"].setdefault(pid, 1)
+            if "rate_per_year" in bg:
+                bg["services"].setdefault(pid, 1)       # a weight, in the older format
+            else:
+                bg["services"].setdefault(pid, {"per_year": 0.1, "service": title(pid),
+                                                "source": "Assumption"})
             ss.version += 1
             st.rerun()
+
+
+RATE = "per year"
+
+
+def background_table(bg: dict, groups: list) -> None:
+    """The background services with their yearly rates, by age group on
+    request, and their sources, as an editable table written back to ``bg``.
+
+    A configuration in the format of releases up to 1.1.0 (a total rate shared
+    by weights) is shown in rates per service and kept as it is, so that it
+    gives the same log, until a value is changed."""
+    legacy = "rate_per_year" in bg
+    if legacy:
+        st.info("This configuration gives one total rate shared by weights, as releases up to "
+                "1.1.0 did. The table shows what that means per service. It is kept as it "
+                "is, and gives the log it gave, until you change a value.")
+    weights = sum(v for v in bg["services"].values() if not isinstance(v, dict)) or 1.0
+    # the same arithmetic as gen.background_from_table, which reads the table back
+    entries = {pid: (e if isinstance(e, dict) else
+                     {"per_year": bg.get("rate_per_year", 0) * e / weights,
+                      "source": "the total rate shared by weight (release 1.1.0)"})
+               for pid, e in bg["services"].items()}
+    by_age = st.toggle("Rates differ by age group",
+                       value=any(e.get("by_age") for e in entries.values()),
+                       key=f"bg_by_age:{ss.version}",
+                       help="Show a column per age group, filled with the rate per year. "
+                            "Change a cell to give that group a rate of its own; 0 means "
+                            "that group never requests the service.")
+
+    def rows() -> pd.DataFrame:
+        out = []
+        for pid, e in entries.items():
+            # the values to edit first, where they are seen without scrolling
+            row = {"id": pid, RATE: float(e["per_year"])}
+            if by_age:
+                row.update({a: float(e.get("by_age", {}).get(a, e["per_year"]))
+                            for a in groups})
+            row.update({"service": title(pid), "source": e.get("source", "")})
+            out.append(row)
+        return pd.DataFrame(out, columns=["id", RATE] + (groups if by_age else [])
+                            + ["service", "source"])
+
+    name = f"bg:{len(bg['services'])}:{by_age}"
+    edited = table(name, rows, num_rows="dynamic", disabled=["id", "service"], column_config={
+        "id": st.column_config.TextColumn(width="small"),
+        "service": st.column_config.TextColumn(width="medium"),
+        RATE: st.column_config.NumberColumn(min_value=0.0, max_value=50.0, step=0.001,
+                                            format="%.3f", width=90,
+                                            help="How many times a year an average citizen "
+                                                 "requests this service, unrelated to any "
+                                                 "life event."),
+        "source": st.column_config.TextColumn(help="Where the rate comes from: a statistic "
+                                                   "with its period, or an assumption."),
+        **{a: st.column_config.NumberColumn(min_value=0.0, max_value=50.0, step=0.001,
+                                            format="%.3f", width=90,
+                                            help=f"The rate for {a}.") for a in groups}})
+    base = ss[f"base:{name}:{ss.version}"]
+    if edited.equals(base):
+        return
+    new = gen.background_from_table(edited.to_dict("records"), bg, groups, by_age,
+                                    names={pid: title(pid) for pid in bg["services"]},
+                                    rate=RATE)
+    bg.clear()
+    bg.update(new)
+    if legacy:
+        ss.version += 1                        # show the table in the new format
+        st.rerun()
 
 
 # ------------------------------------------------------------------ generate

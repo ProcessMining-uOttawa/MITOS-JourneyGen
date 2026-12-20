@@ -104,6 +104,80 @@ def weighted(rng: random.Random, table: dict):
     return keys[bisect.bisect_left(cum, rng.random() * total)]
 
 
+def background_rates(bg: dict, age: str) -> tuple[float, dict]:
+    """Background use for a citizen of ``age``: how many unrelated requests a
+    year in all, and the weights with which each request picks its service.
+
+    Each service has its own yearly rate, ``per_year``, unless its ``by_age``
+    gives one for ``age``. The rates add up to the total and serve as the
+    weights: drawing the total, then a service per request, is the same as
+    drawing every service at its own rate, and spends the random numbers as
+    releases up to 1.1.0 did. Their files give a total, ``rate_per_year``,
+    shared by relative weights; that is read as it was, so an older file
+    gives the log it gave."""
+    if "rate_per_year" in bg:
+        return bg["rate_per_year"], bg["services"]
+    rates = {}
+    for pid, entry in bg["services"].items():
+        rate = entry.get("by_age", {}).get(age, entry["per_year"])
+        if rate > 0:
+            rates[pid] = rate
+    return sum(rates.values()), rates
+
+
+def background_from_table(rows: list, bg: dict, groups: list, by_age: bool,
+                          names: dict | None = None,
+                          rate: str = "per year") -> dict:
+    """Background use as the app's table gives it: one row per service, with
+    its ``rate`` column, its ``source`` and, when ``by_age``, a column per age
+    group, which the table fills with the general rate where none is set.
+
+    An age group keeps a rate of its own when its cell differs from the
+    general rate, or had one already; a cell that still shows the previous
+    general rate follows the new one. Rows without a service of ``bg`` are
+    ignored, and with the age columns hidden the rates by age of ``bg`` are
+    kept. The result is in rates per service, whatever the format of ``bg``."""
+    def blank(x):
+        return x is None or (isinstance(x, float) and math.isnan(x))
+
+    weights = sum(v for v in bg["services"].values() if not isinstance(v, dict)) or 1.0
+    services = {}
+    for row in rows:
+        pid = str(row.get("id") or "")
+        if pid not in bg["services"]:
+            continue
+        given = bg["services"][pid]
+        old = given if isinstance(given, dict) else {
+            "per_year": bg.get("rate_per_year", 0) * given / weights}
+        entry = {"per_year": 0.0 if blank(row.get(rate)) else float(row[rate]),
+                 "service": (names or {}).get(pid, old.get("service", "")),
+                 "source": "" if blank(row.get("source")) else str(row["source"])}
+        if by_age:
+            ages = {}
+            for a in groups:
+                cell = row.get(a)
+                if blank(cell) or (a not in old.get("by_age", {})
+                                   and float(cell) == old["per_year"]):
+                    continue                    # follows the general rate
+                if float(cell) != entry["per_year"] or a in old.get("by_age", {}):
+                    ages[a] = float(cell)
+        else:
+            ages = old.get("by_age", {})
+        if ages:
+            entry["by_age"] = ages
+        services[pid] = entry
+    return {k: v for k, v in bg.items() if k not in ("rate_per_year", "services")} | {
+        "services": services}
+
+
+def background_per_year(cfg: dict) -> float:
+    """Unrelated requests per citizen and year, averaged over the age groups."""
+    groups = cfg["population"]["age_groups"]
+    total = sum(groups.values()) or 1.0
+    return sum(share / total * background_rates(cfg["background"], age)[0]
+               for age, share in groups.items())
+
+
 def load_repeats(path: str | None) -> dict:
     """The repeat likelihoods of ``path`` (``repeats.json``), by procedure id:
     ``{"466053": {"repeat": 0.05, "service": "...", "why": "..."}}``. None or
@@ -478,10 +552,10 @@ class Generator:
                            pop["digital_propensity"][age], 0.15)))}
             # Background first, then life events in the order they happen, so
             # that an episode can reuse what the citizen already holds.
-            bg = cfg["background"]
+            per_year, weights = background_rates(cfg["background"], age)
             activity = rng.gammavariate(2.0, 0.5)  # some citizens use far more services
-            for _ in range(poisson(rng, bg["rate_per_year"] * win["years"] * activity)):
-                self.instance(citizen, weighted(rng, bg["services"]),
+            for _ in range(poisson(rng, per_year * win["years"] * activity)):
+                self.instance(citizen, weighted(rng, weights),
                               t0 + dt.timedelta(seconds=rng.uniform(0, span)),
                               origin="background", episode=None, role="background",
                               attempt=1)
@@ -700,12 +774,31 @@ def check(cat: Catalogue, cfg: dict) -> list:
                 if a not in ids:
                     out.append(f"Scenario '{scen['label']}': procedure {item['id']} waits for "
                                f"{a}, which the scenario does not list.")
-    for pid in cfg["background"]["services"]:
+    bg = cfg["background"]
+    for pid in bg["services"]:
         why = usable(pid)
         if why:
             out.append(f"Background service {pid} {why}.")
-    if cfg["background"]["rate_per_year"] > 0 and not cfg["background"]["services"]:
-        out.append("Background use has a rate but no service to draw from.")
+    if "rate_per_year" in bg:
+        # the format of releases up to 1.1.0: a total shared by weights
+        if any(isinstance(w, dict) for w in bg["services"].values()):
+            out.append("Background use gives both a total rate_per_year and rates per "
+                       "service; remove rate_per_year, which the rates per service replace.")
+        elif bg["rate_per_year"] > 0 and not bg["services"]:
+            out.append("Background use has a rate but no service to draw from.")
+    else:
+        for pid, entry in bg["services"].items():
+            if not (isinstance(entry, dict) and number(entry.get("per_year"))):
+                out.append(f"Background service {pid} is written {json.dumps(entry)}; write "
+                           f'it as "{pid}": {{"per_year": 0.5, "source": "..."}}, with the '
+                           "requests per citizen and year.")
+            elif not isinstance(entry.get("by_age", {}), dict):
+                out.append(f"Background service {pid}: by_age must give a rate per age group.")
+            else:
+                for group in entry.get("by_age", {}):
+                    if group not in cfg["population"]["age_groups"]:
+                        out.append(f"Background service {pid} gives a rate for {group!r}, "
+                                   "which is not an age group of the population.")
     repeats = cfg.get("repeats", {})
     if not isinstance(repeats, dict):
         out.append('Repeat likelihoods must be written by procedure id, as '
@@ -762,8 +855,28 @@ def _out_of_range(cfg: dict) -> list:
                "Behaviour 'evidence_validity_days'")
     for d in b.get("retry_delay_days", []):
         within(d, 0, LIMITS["delay_days"], "A retry delay in days")
-    within(cfg["background"]["rate_per_year"], 0, LIMITS["background_rate"],
-           "The background rate per year")
+    bg = cfg["background"]
+    if "rate_per_year" in bg:
+        within(bg["rate_per_year"], 0, LIMITS["background_rate"],
+               "The background rate per year")
+    else:
+        usable, before = True, len(out)
+        for pid, entry in bg["services"].items():
+            if not (isinstance(entry, dict) and number(entry.get("per_year"))):
+                usable = False
+                continue
+            within(entry["per_year"], 0, LIMITS["background_rate"],
+                   f"The background rate of {pid}")
+            by_age = entry.get("by_age", {})
+            for group, rate in (by_age.items() if isinstance(by_age, dict) else []):
+                within(rate, 0, LIMITS["background_rate"],
+                       f"The background rate of {pid} for {group}")
+                usable = usable and number(rate)
+            usable = usable and isinstance(by_age, dict)
+        if usable and len(out) == before:
+            for age in cfg["population"]["age_groups"]:
+                within(background_rates(bg, age)[0], 0, LIMITS["background_rate"],
+                       f"The background rate per year of age group {age}, in all,")
     for scen in cfg["scenarios"]:
         name = f"Scenario '{scen.get('label', scen.get('id'))}'"
         for group, rate in scen["rate_per_year"].items():
@@ -895,12 +1008,13 @@ def review(cat: Catalogue, cfg: dict, n_citizens: int | None = None,
             "where MITOS gives no validity. Certificates are usually valid for one to six "
             "months.")
 
-    if bg["rate_per_year"] <= 0:
+    unrelated = background_per_year(cfg)
+    if unrelated <= 0:
         say("background", "warning", "There is no background use: every instance belongs to an "
             "episode. Real logs are mostly unrelated use, so this is a far easier problem.")
-    elif bg["rate_per_year"] > 12:
-        say("background", "warning", f"A citizen makes {bg['rate_per_year']:.0f} unrelated uses "
-            "a year, more than one a month. Bundles will be hard to see under that.")
+    elif unrelated > 12:
+        say("background", "warning", f"A citizen makes {unrelated:.0f} unrelated uses a year, "
+            "more than one a month. Bundles will be hard to see under that.")
 
     for pid in cfg.get("repeats", {}):
         if pid not in cat.procedures:
@@ -961,8 +1075,16 @@ def describe(cat: Catalogue, cfg: dict) -> None:
                     print(f"            needs {req['id']} ({chance:.2f})  {cat.title(req['id'])}")
             for s in p["steps"] + p["digital_steps"]:
                 cat.en(s["title"])
-    for pid in cfg["background"]["services"]:
-        cat.title(pid)
+    print(f"\nBackground use: about {background_per_year(cfg):.2f} unrelated requests per "
+          "citizen and year")
+    bg = cfg["background"]
+    for pid, entry in bg["services"].items():
+        if isinstance(entry, dict):
+            ages = "".join(f", {a}: {r:g}" for a, r in entry.get("by_age", {}).items())
+            print(f"  {pid}  {entry['per_year']:g} a year{ages}  {cat.title(pid)}"
+                  + (f"  ({entry['source']})" if entry.get("source") else ""))
+        else:
+            print(f"  {pid}  weight {entry:g}  {cat.title(pid)}")
         for s in cat.procedures[pid]["steps"] + cat.procedures[pid]["digital_steps"]:
             cat.en(s["title"])
     print(f"\n{len(cat.untranslated)} labels have no English and stay in Greek:")

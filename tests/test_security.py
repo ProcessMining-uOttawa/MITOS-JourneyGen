@@ -96,7 +96,7 @@ def test_the_bundled_scenarios_are_within_the_limits():
     (lambda c: c["scenarios"][0]["rate_per_year"].update({"30-44": float("nan")}), "rate"),
     (lambda c: c["scenarios"][0]["procedures"][0].update(p=7), "chance"),
     (lambda c: c["scenarios"][0]["procedures"][0].update(delay_days=[0, 10 ** 6]), "delay"),
-    (lambda c: c["background"].update(rate_per_year=10 ** 6), "background"),
+    (lambda c: c["background"]["services"]["265882"].update(per_year=10 ** 6), "background"),
     (lambda c: c["behaviour"].update(max_attempts=10 ** 6), "max_attempts"),
     (lambda c: c["behaviour"].update(retry_probability="high"), "retry_probability"),
     (lambda c: c["behaviour"].update(evidence_depth=-1), "evidence_depth"),

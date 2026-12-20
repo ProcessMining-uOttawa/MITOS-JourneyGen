@@ -101,9 +101,12 @@ LOG_1_1_0 = {
 
 def test_a_configuration_without_repeat_likelihoods_gives_the_log_it_gave_before(tmp_path):
     cat = catalogue_of("2026-11-16", tmp_path)
-    with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
+    # the scenarios file of release 1.1.0: a total background rate shared by weights,
+    # and no repeat likelihoods
+    with open(os.path.join(ROOT, "tests", "data", "scenarios_1_1_0.json"),
+              encoding="utf-8") as f:
         cfg = json.load(f)
-    assert "repeats" not in cfg
+    assert "repeats" not in cfg and "rate_per_year" in cfg["background"]
     run = g.Generator(cat, cfg, 1, 1.0)
     run.run(2000)
     run.write(str(tmp_path), "en", {"seed": 1})

@@ -91,7 +91,7 @@ def test_unrealistic_values_are_pointed_out_where_they_are_set():
     at = start()
     cfg = at.session_state["cfg"]
     cfg["scenarios"][0]["rate_per_year"] = {"45-59": 0.6}
-    cfg["background"]["rate_per_year"] = 0
+    cfg["background"]["services"] = {}          # no background use
     go(at, "Scenarios")
     assert any("twice or more" in w.value for w in at.warning)
     go(at, "Population")
@@ -464,7 +464,11 @@ def test_inspect_tells_a_retry_from_another_service_and_another_life_event():
 
 
 def test_inspect_counts_the_life_events_drawn_and_those_left_without_a_request():
-    at = go(start(), "Generate")
+    at = start()
+    # retiring eight times as often, so that some citizens retire twice
+    retirement = next(s for s in at.session_state["cfg"]["scenarios"] if s["id"] == "retirement")
+    retirement["rate_per_year"] = {a: 8 * r for a, r in retirement["rate_per_year"].items()}
+    go(at, "Generate")
     button(at, "Generate").click().run()
     go(at, "Inspect")
     counts = next(t.value for t in at.table if "drawn" in " ".join(map(str, t.value.columns)))
@@ -487,3 +491,82 @@ def test_a_refresh_that_mitos_does_not_answer_says_what_to_do(tmp_path, monkeypa
     assert not at.exception, at.exception
     said = " ".join(e.value for e in at.error)
     assert "not changed" in said and "Refresh again" in said
+
+
+def background_shown(at, by_age=False):
+    """The background table as the Population view built it."""
+    n = len(at.session_state["cfg"]["background"]["services"])
+    return at.session_state[f"base:bg:{n}:{by_age}:{at.session_state['version']}"]
+
+
+def test_background_rates_are_shown_per_service_with_their_sources():
+    at = go(start(), "Population")
+    shown = background_shown(at).set_index("id")
+    assert {"per year", "source"} <= set(shown.columns)
+    assert shown.loc["265882", "per year"] == 2.0          # solemn declaration
+    assert shown.loc["265882", "source"].startswith("Provisional")
+    assert any("unrelated requests per citizen and year" in c.value for c in at.caption)
+    next(t for t in at.toggle if t.label == "Rates differ by age group").set_value(True).run()
+    assert not at.exception, at.exception
+    assert {"18-29", "75+"} <= set(background_shown(at, by_age=True).columns)
+
+
+def test_an_older_project_keeps_its_background_until_a_value_changes():
+    with open(os.path.join(ROOT, "tests", "data", "scenarios_1_1_0.json"),
+              encoding="utf-8") as f:
+        old = json.load(f)
+    at = start()
+    box = next(w for w in at.sidebar.file_uploader if w.label == "Load project")
+    box.set_value(("old.json", json.dumps({"mitos_journeygen_project": 1, "config": old})
+                   .encode(), "application/json")).run()
+    go(at, "Population")
+    assert at.session_state["cfg"]["background"] == old["background"]    # the same log
+    assert any("releases up to 1.1.0" in i.value for i in at.info)
+    shown = background_shown(at).set_index("id")
+    assert shown.loc["265882", "per year"] == pytest.approx(1.5 * 10 / 60)
+
+
+def test_a_project_with_its_own_background_rates_saves_loads_and_reproduces(tmp_path):
+    import generate as g
+
+    at = start()
+    cfg = at.session_state["cfg"]
+    groups = list(cfg["population"]["age_groups"])
+    # as an edit of the Population table does: a new rate, a source, a rate by age
+    rows = [{"id": pid, "per year": e["per_year"], "source": e["source"]}
+            for pid, e in cfg["background"]["services"].items()]
+    rows[0].update({"per year": 3.0, "source": "GRNET, 2025", "75+": 0.5})
+    edited = g.background_from_table(rows, cfg["background"], groups, by_age=True)
+    assert edited["services"]["265882"]["by_age"] == {"75+": 0.5}
+    # what "Save project" writes, loaded back
+    project = {"mitos_journeygen_project": 1, "config": dict(cfg, background=edited),
+               "settings": dict(at.session_state["settings"])}
+    saved = json.dumps(project, ensure_ascii=False, indent=1)
+    box = next(w for w in at.sidebar.file_uploader if w.label == "Load project")
+    box.set_value(("mine.json", saved.encode(), "application/json")).run()
+    assert not at.exception, at.exception
+    assert at.session_state["cfg"]["background"] == edited
+    assert at.session_state["cfg"]["repeats"] == cfg["repeats"]
+    go(at, "Population")                                  # showing it changes nothing
+    assert at.session_state["cfg"]["background"] == edited
+    # the app's log is the command line's for the scenarios file it puts in the zip
+    go(at, "Generate")
+    next(n for n in at.number_input if n.label == "Citizens").set_value(200)
+    at.run()
+    button(at, "Generate").click().run()
+    archive = zipfile.ZipFile(io.BytesIO(at.session_state["result"]["zip"]))
+    (tmp_path / "scenarios.json").write_bytes(archive.read("scenarios.json"))
+    with open(tmp_path / "scenarios.json", encoding="utf-8") as f:
+        written = json.load(f)
+    assert written["background"] == edited
+    cat = g.Catalogue(os.path.join(ROOT, "catalogue.json.gz"),
+                      os.path.join(ROOT, "translations_en.json"))
+    written["repeats"], _ = g.repeats_for(written, str(tmp_path / "scenarios.json"), None, False)
+    run = g.Generator(cat, written, 1)
+    run.run(200)
+    run.write(str(tmp_path), "en", {})
+    assert archive.read("events.csv") == (tmp_path / "events.csv").read_bytes()
+    assert sum(1 for i in run.instances if i["pid"] == "265882" and i["origin"] == "background"
+               and i["citizen"]["age"] == "75+") < sum(
+        1 for i in run.instances if i["pid"] == "265882" and i["origin"] == "background"
+        and i["citizen"]["age"] == "45-59")

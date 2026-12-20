@@ -113,6 +113,10 @@ MUTANTS = [
     ("generate.py", "return any(inst[\"pid\"] == pid and inst[\"episode\"] is not None",
      "return any(inst[\"pid\"] == pid and inst[\"role\"] == \"goal\"",
      "a service obtained as evidence does not count as obtained"),
+    ("generate.py", "rate = entry.get(\"by_age\", {}).get(age, entry[\"per_year\"])",
+     "rate = entry[\"per_year\"]", "a background rate set by age group is ignored"),
+    ("generate.py", "    return sum(rates.values()), rates", "    return sum(rates.values()), "
+     "dict.fromkeys(rates, 1)", "every background service is picked equally often"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

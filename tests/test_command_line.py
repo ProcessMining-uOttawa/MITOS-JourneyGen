@@ -389,7 +389,7 @@ def quiet_log(tmp_path_factory):
     out = tmp_path_factory.mktemp("quiet")
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
-    cfg["background"]["rate_per_year"] = 0
+    cfg["background"]["services"] = {}          # no background use
     for s in cfg["scenarios"]:
         s["rate_per_year"] = dict.fromkeys(cfg["population"]["age_groups"], 0)
     (out / "scenarios.json").write_text(json.dumps(cfg), encoding="utf-8")

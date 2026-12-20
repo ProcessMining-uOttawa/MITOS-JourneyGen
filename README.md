@@ -312,9 +312,10 @@ belongs to that episode too. So the true grouping is not a partition.
    between the minimum and maximum that MITOS gives. Counter steps happen in
    office hours. An unsuccessful or abandoned instance is usually retried.
 6. **Background.** Each citizen also uses popular services on their own, at
-   random times. These are often the same services that scenarios pull in as
-   evidence (solemn declaration, tax clearance, family-status certificate), so
-   they co-occur with everything by chance.
+   random times, each service at its own yearly rate. These are often the
+   same services that scenarios pull in as evidence (solemn declaration, tax
+   clearance, family-status certificate), so they co-occur with everything by
+   chance.
 
 Two properties are deliberate, because they are what makes the problem hard:
 
@@ -338,7 +339,8 @@ MITOS's** (but for the one refusal step marked as synthetic, in step 4 above).
 **Everything else is an assumption of this dataset**: which procedures
 form a scenario, how often a life event happens, the probability that a citizen
 starts each procedure, the delays, the reuse and retry behaviour, the
-background rates. None of it is measured. Change it in `scenarios.json`; the
+background rates. None of it is measured yet, though a background rate can
+come from usage statistics and says so. Change it in `scenarios.json`; the
 file explains each key.
 
 To add a scenario, look up the procedure ids on mitos.gov.gr, add a block, and
@@ -388,6 +390,39 @@ every time.
   Inspect is of requests, not life events: one life event can leave out one
   request and make others, and a likelihood of 0 still lets a citizen whose
   earlier request failed try again in a later life event.
+
+### Background use
+
+Each background service has its own rate in `scenarios.json`: how many times
+a year an average citizen requests it for a reason unrelated to any life
+event.
+
+```json
+"265882": {"per_year": 2, "service": "Solemn declaration and electronic solemn declaration",
+           "source": "Provisional assumption (issue #23) ..."}
+```
+
+- **From statistics.** A yearly count of requests divided by the population
+  is the rate, so a published figure goes straight in. Subtract the requests
+  the scenarios already make as evidence, which the log adds on top, and say
+  in `source` which period, channel and population the figure covers.
+- **One service at a time.** Changing one rate leaves the others as they
+  were. In the log, a citizen's background requests are drawn at the total
+  of the rates, each picking its service in proportion to them, which is the
+  same as drawing every service at its own rate. Some citizens use services
+  more than others (a random activity level, 1 on average).
+- **By age group, if needed.** `"by_age": {"75+": 0.5}` sets the rate for
+  some age groups; 0 means that group never requests the service.
+- **Bundled values.** The solemn declaration, by far the most frequent
+  request according to people who know Greek public services, is set at a
+  provisional 2 a year until GRNET's figures replace it. The other services
+  keep their share of the 1.5 a year of release 1.1.0.
+- **In the app**, the Population view shows the rates in a table, with a
+  column per age group on request and the total below it.
+- **Older files.** Releases up to 1.1.0 gave one `rate_per_year` shared by
+  relative weights. Such a file, or a project saved then, is read as it was
+  and gives the log it gave; the app converts it to rates per service only
+  when a value is changed.
 
 ## The catalogue
 
