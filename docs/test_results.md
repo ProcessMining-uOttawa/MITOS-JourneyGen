@@ -1,28 +1,29 @@
 # Test results
 
-MITOS-JourneyGen 1.1.0, run on 2026-12-19 with Python 3.13.2 on Windows. Written by `docs/build_test_report.py`; the strategy behind these tests is in [testing.md](testing.md).
+MITOS-JourneyGen 1.2.0, run on 2026-12-20 with Python 3.13.2 on Windows. Written by `docs/build_test_report.py`; the strategy behind these tests is in [testing.md](testing.md).
 
 | | |
 |---|---|
-| Test cases | **165 of 165 passed** in 345 s |
-| Statement coverage | **93%** (2,783 of 2,978 statements) |
-| Security scan (bandit) | **0 issues** in 5,122 lines; 7 reviewed exceptions marked `# nosec` |
-| Mutation check | **37 of 37 planted bugs caught** without the byte-for-byte test (2026-12-19) |
+| Test cases | **221 of 221 passed** in 636 s |
+| Statement coverage | **95%** (3,105 of 3,276 statements) |
+| Security scan (bandit) | **0 issues** in 5,658 lines; 7 reviewed exceptions marked `# nosec` |
+| Mutation check | **42 of 42 planted bugs caught** without the byte-for-byte test (2026-12-20) |
 
 ## Coverage by module
 
 | Module | Statements | Covered |
 |---|---:|---:|
-| `app.py` | 1004 | 85% |
-| `build_catalogue.py` | 150 | 93% |
-| `bundles.py` | 364 | 100% |
-| `catalogue_changes.py` | 136 | 97% |
+| `app.py` | 1067 | 90% |
+| `build_catalogue.py` | 170 | 95% |
+| `bundles.py` | 368 | 100% |
+| `catalogue_changes.py` | 147 | 98% |
 | `charts.py` | 42 | 100% |
 | `diagram.py` | 63 | 100% |
-| `generate.py` | 565 | 95% |
-| `prototype/discover.py` | 168 | 99% |
+| `docs/calibrate_background.py` | 47 | 77% |
+| `generate.py` | 716 | 95% |
+| `prototype/discover.py` | 167 | 99% |
 | `prototype/hawkes.py` | 119 | 99% |
-| `prototype/latent.py` | 157 | 99% |
+| `prototype/latent.py` | 160 | 98% |
 | `prototype/register.py` | 116 | 100% |
 | `prototype/score.py` | 94 | 100% |
 
@@ -34,7 +35,7 @@ Each row is a bug planted in the code, and a test that fails because of it (with
 |---:|---|---|---|---|
 | 1 | `generate.py` | XES attributes no longer escape & | killed | test_security.py::test_xml_attributes_are_escaped_and_cleaned |
 | 2 | `generate.py` | control characters reach the XES | killed | test_security.py::test_xml_attributes_are_escaped_and_cleaned |
-| 3 | `generate.py` | range check forgets the upper bound | killed | test_security.py::test_values_that_would_run_away_stop_a_run[<lambda>-window] |
+| 3 | `generate.py` | range check forgets the upper bound | killed | test_generator_rules.py::test_repeat_likelihoods_are_checked |
 | 4 | `generate.py` | a value of the wrong type is not reported | killed | test_security.py::test_values_that_would_run_away_stop_a_run[<lambda>-retry_probability] |
 | 5 | `generate.py` | waits for a missing procedure accepted | killed | ERROR test_command_line.py::test_generate_writes_the_log_the_truth_and_a_manifest |
 | 6 | `generate.py` | expired certificates reused | killed | test_generator_rules.py::test_a_certificate_is_reused_only_while_it_is_valid |
@@ -69,37 +70,53 @@ Each row is a bug planted in the code, and a test that fails because of it (with
 | 35 | `prototype/score.py` | shared precision is shared found under another name | killed | test_score.py::test_shared_precision_is_the_share_of_flagged_instances_that_are_shared |
 | 36 | `diagram.py` | the diagram draws steps no request can reach as part of the flow | killed | test_diagram.py::test_steps_after_an_unconditional_end_are_not_part_of_the_flow |
 | 37 | `charts.py` | requests too close to tell apart are drawn on top of each other | killed | test_charts.py::test_requests_too_close_to_tell_apart_are_stacked_though_they_do_not_overlap |
+| 38 | `generate.py` | a service obtained before is always requested again | killed | test_generator_rules.py::test_a_service_already_obtained_is_not_requested_again_when_its_likelihood_is_zero |
+| 39 | `generate.py` | a service completed after a life event stops the request it makes | killed | test_generator_rules.py::test_a_service_completed_later_does_not_stop_a_request_made_before |
+| 40 | `generate.py` | a service obtained as evidence does not count as obtained | killed | test_generator_rules.py::test_a_service_obtained_as_evidence_counts_in_a_later_life_event |
+| 41 | `generate.py` | a background rate set by age group is ignored | killed | test_generator_rules.py::test_a_background_rate_can_differ_by_age_group |
+| 42 | `generate.py` | every background service is picked equally often | killed | test_generator_rules.py::test_each_background_service_is_requested_at_its_own_yearly_rate |
 
 ## Test cases
 
-### `tests/test_app.py` (22 of 22 passed)
+### `tests/test_app.py` (33 of 33 passed)
 
 Drive the app without a browser: every view renders, a log is generated in both formats, and the views that need a log work on it.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Every view renders before a log exists | passed | 15.1 |
-| The start page leads to generate | passed | 3.9 |
-| A scenario is a story first and an editor on request | passed | 3.5 |
-| Picking a life event once is enough | passed | 4.2 |
-| The method guide opens as a page of its own | passed | 2.6 |
-| Unrealistic values are pointed out where they are set | passed | 5.2 |
-| Generate inspect and score (CSV-events.csv) | passed | 17.0 |
-| Generate inspect and score (XES, gzipped-events.xes.gz) | passed | 18.1 |
-| The latent models kinds reach the bundles view | passed | 35.2 |
-| The same seed gives the same log as the command line | passed | 7.7 |
+| Every view renders before a log exists | passed | 17.1 |
+| The start page leads to generate | passed | 5.3 |
+| A scenario is a story first and an editor on request | passed | 4.2 |
+| Picking a life event once is enough | passed | 5.3 |
+| The method guide opens as a page of its own | passed | 3.1 |
+| Unrealistic values are pointed out where they are set | passed | 5.7 |
+| Generate inspect and score (CSV-events.csv) | passed | 20.9 |
+| Generate inspect and score (XES, gzipped-events.xes.gz) | passed | 23.7 |
+| The latent models kinds reach the bundles view | passed | 53.1 |
+| The same seed gives the same log as the command line | passed | 8.9 |
 | A scenario naming a withdrawn procedure is reported | passed | 3.0 |
-| An uploaded answer is scored again when it is replaced | passed | 8.3 |
-| Inspect counts each shared instance once | passed | 6.5 |
-| An upload named like a partition reaches the bundles view | passed | 9.3 |
-| Inspect draws durations as boxes and the timeline by episode | passed | 8.0 |
-| The timeline by episode shows real intervals life events and reuse | passed | 7.1 |
-| The timeline is also a table that tells the copies of a reused request apart | passed | 16.0 |
-| The timeline by service draws real intervals too | passed | 16.6 |
-| Looking up a procedure shows it as a diagram | passed | 3.4 |
+| An uploaded answer is scored again when it is replaced | passed | 9.6 |
+| Inspect counts each shared instance once | passed | 7.2 |
+| An upload named like a partition reaches the bundles view | passed | 9.6 |
+| Inspect draws durations as boxes and the timeline by episode | passed | 8.1 |
+| The timeline by episode shows real intervals life events and reuse | passed | 7.9 |
+| The timeline is also a table that tells the copies of a reused request apart | passed | 19.1 |
+| The timeline by service draws real intervals too | passed | 19.9 |
+| Looking up a procedure shows it as a diagram | passed | 3.5 |
 | The score table headings may wrap and are given in full | passed | 5.5 |
-| A log without any shared instance is still scored | passed | 6.4 |
-| The score view defines shared instances as the scorer does | passed | 5.5 |
+| A log without any shared instance is still scored | passed | 7.0 |
+| The score view defines shared instances as the scorer does | passed | 6.4 |
+| Repeat likelihoods are shown edited and kept with a project | passed | 3.8 |
+| A project saved without repeat likelihoods keeps none | passed | 2.9 |
+| Inspect tells a retry from another service and another life event | passed | 22.2 |
+| Inspect counts the life events drawn and those left without a request | passed | 23.2 |
+| A refresh that mitos does not answer says what to do | passed | 3.4 |
+| Background rates are shown per service with their sources | passed | 3.4 |
+| An older project keeps its background until a value changes | passed | 3.5 |
+| A project with its own background rates saves loads and reproduces | passed | 14.3 |
+| A new general rate reaches the age groups after further edits | passed | 5.2 |
+| A project with a malformed background is refused without breaking the app | passed | 4.2 |
+| Every row of the timeline by episode is named | passed | 20.8 |
 
 ### `tests/test_assets.py` (3 of 3 passed)
 
@@ -107,7 +124,7 @@ The logo files are what assets/make_logo.py writes, and the app uses them.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| The svg files match their script | passed | 0.2 |
+| The svg files match their script | passed | 0.3 |
 | The browser icon is a square png | passed | 0.0 |
 | The app shows the logo and offers both themes | passed | 0.0 |
 
@@ -119,22 +136,22 @@ From journeys to a service-level log and integration candidates.
 |---|---|---:|
 | A journey becomes a case and a service an activity | passed | 0.0 |
 | Candidates say what follows what and how long citizens wait | passed | 0.1 |
-| Sequences and repeated requests | passed | 0.2 |
+| Sequences and repeated requests | passed | 0.1 |
 | The xes holds a trace per journey with both timestamps | passed | 0.1 |
 | True episodes put a shared instance in both journeys | passed | 0.0 |
-| Each kind of recommendation is recognised | passed | 0.5 |
-| Evidence effort and the register are reported | passed | 0.8 |
+| Each kind of recommendation is recognised | passed | 0.4 |
+| Evidence effort and the register are reported | passed | 0.6 |
 | The kinds and the effort are numbered in order | passed | 0.0 |
 | The score rewards reach and certainty and charges effort | passed | 0.0 |
-| The top list is ranked and varied | passed | 0.5 |
-| The ranking travels with the journey log | passed | 0.9 |
+| The top list is ranked and varied | passed | 0.4 |
+| The ranking travels with the journey log | passed | 0.8 |
 | A pair the entry point covers is not said twice | passed | 0.3 |
-| Rare and weakly tied pairs are left out | passed | 1.0 |
-| Failed requests are counted for each recommendation | passed | 1.0 |
+| Rare and weakly tied pairs are left out | passed | 0.9 |
+| Failed requests are counted for each recommendation | passed | 1.2 |
 | Rare pairs are not candidates | passed | 0.3 |
-| A pair explained by a popular service is not recommended | passed | 0.6 |
+| A pair explained by a popular service is not recommended | passed | 0.5 |
 
-### `tests/test_catalogue.py` (4 of 4 passed)
+### `tests/test_catalogue.py` (8 of 8 passed)
 
 The catalogue download and comparison, without the network.
 
@@ -143,7 +160,11 @@ The catalogue download and comparison, without the network.
 | Download reports progress and resumes | passed | 0.0 |
 | A document that cannot be fetched is reported | passed | 0.0 |
 | Progress can stop the download | passed | 0.0 |
-| Comparison finds what changed and which scenarios it touches | passed | 25.7 |
+| Comparison finds what changed and which scenarios it touches | passed | 25.5 |
+| A list that timed out is fetched again | passed | 0.0 |
+| A cache file left empty is fetched again | passed | 0.0 |
+| A change of english only is reported | passed | 2.7 |
+| The same cache gives the same english in any file order | passed | 0.0 |
 
 ### `tests/test_charts.py` (10 of 10 passed)
 
@@ -162,24 +183,26 @@ The figures behind the charts of the Inspect view, worked out by hand.
 | Lanes are stacked independently and order does not matter | passed | 0.0 |
 | Stacked requests are placed inside their lane and do not touch | passed | 0.0 |
 
-### `tests/test_command_line.py` (47 of 47 passed)
+### `tests/test_command_line.py` (50 of 50 passed)
 
 The command lines, end to end on a small dataset, and the catalogue build from a made-up MITOS cache.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Generate writes the log the truth and a manifest | passed | 10.2 |
-| Generate describe lists scenarios and remarks | passed | 0.2 |
+| Generate writes the log the truth and a manifest | passed | 14.8 |
+| Generate describe lists scenarios and remarks | passed | 0.3 |
+| Generate and describe refuse repeat likelihoods they cannot read (mode0) | passed | 0.3 |
+| Generate and describe refuse repeat likelihoods they cannot read (mode1) | passed | 0.3 |
 | Generate refuses a scenario it cannot run | passed | 0.2 |
-| Generate says when values look unrealistic | passed | 1.9 |
-| Bundles writes the answer files | passed | 2.6 |
-| Prototype discovery and scoring | passed | 5.2 |
+| Generate says when values look unrealistic | passed | 2.9 |
+| Bundles writes the answer files | passed | 2.7 |
+| Prototype discovery and scoring | passed | 6.9 |
 | Build catalogue offline from a cache | passed | 0.0 |
 | Build catalogue stops when documents are missing | passed | 0.0 |
 | Build catalogue downloads then builds | passed | 0.0 |
 | Catalogue changes command line | passed | 0.0 |
 | Catalogue changes refuses a download that lost procedures | passed | 0.0 |
-| The other prototype methods write journeys | passed | 4.6 |
+| The other prototype methods write journeys | passed | 6.4 |
 | Each kind of change in a procedure is named (change0-title) | passed | 0.0 |
 | Each kind of change in a procedure is named (change1-steps: 2 to 1) | passed | 0.0 |
 | Each kind of change in a procedure is named (change2-steps: branching) | passed | 0.0 |
@@ -190,23 +213,23 @@ The command lines, end to end on a small dataset, and the catalogue build from a
 | Each kind of change in a procedure is named (change7-evidence: alternative flag) | passed | 0.0 |
 | Each kind of change in a procedure is named (change8-validity: P1Y to none) | passed | 0.0 |
 | Each kind of change in a procedure is named (change9-owner) | passed | 0.0 |
-| Every command line explains every option (generate.py) | passed | 0.2 |
-| Every command line explains every option (bundles.py) | passed | 1.6 |
+| Every command line explains every option (generate.py) | passed | 0.3 |
+| Every command line explains every option (bundles.py) | passed | 2.0 |
 | Every command line explains every option (build_catalogue.py) | passed | 0.3 |
 | Every command line explains every option (catalogue_changes.py) | passed | 0.2 |
-| Every command line explains every option (prototype/discover.py) | passed | 1.5 |
-| Every command line explains every option (prototype/hawkes.py) | passed | 2.0 |
-| Every command line explains every option (prototype/latent.py) | passed | 1.6 |
-| Every command line explains every option (prototype/register.py) | passed | 1.6 |
-| Every command line explains every option (prototype/score.py) | passed | 1.5 |
+| Every command line explains every option (prototype/discover.py) | passed | 1.9 |
+| Every command line explains every option (prototype/hawkes.py) | passed | 2.4 |
+| Every command line explains every option (prototype/latent.py) | passed | 1.9 |
+| Every command line explains every option (prototype/register.py) | passed | 1.8 |
+| Every command line explains every option (prototype/score.py) | passed | 1.9 |
 | A log with nothing to learn gives single journeys (discover--tables0) | passed | 0.1 |
 | A log with nothing to learn gives single journeys (hawkes-_hawkes-tables1) | passed | 0.1 |
 | A log with nothing to learn gives single journeys (latent-_latent-tables2) | passed | 0.4 |
-| A log with nothing to learn gives single journeys (register-_register-tables3) | passed | 0.3 |
+| A log with nothing to learn gives single journeys (register-_register-tables3) | passed | 0.4 |
 | The register reads a validity in hours as the generator does | passed | 0.0 |
-| The same seed gives the same gzipped bytes whenever it is run | passed | 0.8 |
+| The same seed gives the same gzipped bytes whenever it is run | passed | 1.1 |
 | The score by scenario follows the same rules as the overall score (ids0-rows0-0.0) | passed | 0.4 |
-| The score by scenario follows the same rules as the overall score (ids1-rows1-100.0) | passed | 0.4 |
+| The score by scenario follows the same rules as the overall score (ids1-rows1-100.0) | passed | 0.3 |
 | The register command counts an instance left out as a journey | passed | 0.2 |
 | A log without any event gives no journey (discover-) | passed | 0.3 |
 | A log without any event gives no journey (hawkes-_hawkes) | passed | 0.0 |
@@ -215,15 +238,17 @@ The command lines, end to end on a small dataset, and the catalogue build from a
 | A method given no instance returns no journey (discover) | passed | 0.0 |
 | A method given no instance returns no journey (hawkes) | passed | 0.0 |
 | A method given no instance returns no journey (latent) | passed | 0.0 |
+| The background calibration runs and explains itself | passed | 1.4 |
 
-### `tests/test_default_dataset.py` (2 of 2 passed)
+### `tests/test_default_dataset.py` (3 of 3 passed)
 
-The dataset in ``out/`` is what the command line gives for seed 1, on every platform, as long as the catalogue is the one it was made with.
+The dataset in ``out/`` is what the command line gives for seed 1, on every platform, with the catalogue it was made with.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Out is reproduced by seed 1 | passed | 28.2 |
-| The bundled xes holds the events of the bundled csv | passed | 3.1 |
+| Out is reproduced by seed 1 | passed | 49.8 |
+| The bundled xes holds the events of the bundled csv | passed | 5.2 |
+| A configuration without repeat likelihoods gives the log it gave before | passed | 8.5 |
 
 ### `tests/test_diagram.py` (8 of 8 passed)
 
@@ -235,32 +260,65 @@ A procedure drawn as a diagram shows the flow the generator follows.
 | Alternatives leave through a gateway and rejoin the main line | passed | 0.0 |
 | A single alternative is no choice | passed | 0.0 |
 | Labels are translated and cannot break the drawing | passed | 0.0 |
-| Every path the generator walks is a path of the diagram | passed | 0.4 |
+| Every path the generator walks is a path of the diagram | passed | 0.5 |
 | Steps after an unconditional end are not part of the flow | passed | 0.0 |
 | In the real catalogue every step of the flow can be reached | passed | 0.0 |
 | A failure branch says so in words | passed | 0.0 |
 
-### `tests/test_generator_rules.py` (15 of 15 passed)
+### `tests/test_generator_rules.py` (48 of 48 passed)
 
 The rules a generated log promises, checked one by one on generated data.
 
 | Test case | Result | Seconds |
 |---|---|---:|
-| Every step lasts between the mitos minimum and maximum | passed | 1.6 |
+| Every step lasts between the mitos minimum and maximum | passed | 2.7 |
 | Counter steps happen in office hours | passed | 0.0 |
-| No instance is attempted more often than allowed | passed | 0.5 |
-| Failure branches follow their weight | passed | 2.2 |
-| Reuse follows its probability | passed | 6.3 |
+| No instance is attempted more often than allowed | passed | 0.7 |
+| Failure branches follow their weight | passed | 4.5 |
+| Reuse follows its probability | passed | 10.7 |
 | A certificate is reused only while it is valid | passed | 0.0 |
-| A procedure fails when its required evidence was never obtained | passed | 0.6 |
+| A procedure fails when its required evidence was never obtained | passed | 0.7 |
 | A procedure starts after every attempt at its evidence | passed | 0.6 |
-| A procedure refused for lack of evidence is not tried again | passed | 0.6 |
+| A procedure refused for lack of evidence is not tried again | passed | 0.7 |
 | Every evidence request names the request it was made for | passed | 0.0 |
 | No procedure completes once evidence requested for it failed | passed | 0.0 |
 | A refused request never shows the step that grants it | passed | 0.6 |
-| A refusal follows some but not all of the steps | passed | 0.6 |
+| A refusal follows some but not all of the steps | passed | 0.8 |
 | Every request refused for lack of evidence ends on a refusal | passed | 0.1 |
 | The synthetic refusal step has an english label | passed | 0.2 |
+| Without a likelihood a service is requested again in a later life event | passed | 7.6 |
+| A service already obtained is not requested again when its likelihood is zero | passed | 10.2 |
+| A likelihood between zero and one lets some citizens request again | passed | 10.7 |
+| A retry inside one life event is not a repeat | passed | 10.1 |
+| The services of one life event are not repeats of each other | passed | 6.3 |
+| Repeat likelihoods are checked | passed | 0.0 |
+| The bundled repeat file reads and explains every value | passed | 0.0 |
+| A service completed later does not stop a request made before | passed | 0.0 |
+| A service completed before a life event stops its request | passed | 0.0 |
+| A service obtained as evidence counts in a later life event | passed | 0.0 |
+| A repeat likelihood the generator cannot read is refused by the check | passed | 0.0 |
+| An explicit scenarios file without likelihoods runs without them | passed | 0.0 |
+| Each background service is requested at its own yearly rate | passed | 7.9 |
+| Changing one background rate leaves the others alone | passed | 20.5 |
+| A background rate can differ by age group | passed | 4.5 |
+| Background rates are checked | passed | 0.0 |
+| The bundled background rates say where they come from | passed | 0.0 |
+| The background table of the app becomes rates per service | passed | 0.0 |
+| A large poisson mean is drawn without underflow (1000) | passed | 0.2 |
+| A large poisson mean is drawn without underflow (2000) | passed | 0.2 |
+| A large poisson mean is drawn without underflow (5000) | passed | 0.6 |
+| A small poisson mean spends the random numbers as before | passed | 0.1 |
+| A background the generator cannot read is refused by the check (background0-rate_per_year) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background1-rate_per_year) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background2-rate_per_year) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background3-weight) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background4-weight) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background5-no service to draw from) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background6-by_age) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background7-18-29) | passed | 0.0 |
+| A background the generator cannot read is refused by the check (background8-procedure id) | passed | 0.0 |
+| A legacy background with valid values still passes | passed | 0.0 |
+| The table is read against the background it was built from | passed | 0.0 |
 
 ### `tests/test_release.py` (4 of 4 passed)
 
@@ -299,20 +357,20 @@ The scores of a journey-discovery method, worked out by hand.
 | A perfect and an empty answer | passed | 0.1 |
 | A fixed gap starts a new journey after a quiet spell | passed | 0.0 |
 | A membership given twice counts once | passed | 0.1 |
-| An instance left out counts as a journey of its own | passed | 0.2 |
+| An instance left out counts as a journey of its own | passed | 0.3 |
 | Added journeys cannot collide with the answers own | passed | 0.0 |
 | Case ids may be numbers | passed | 0.1 |
-| Shared precision is the share of flagged instances that are shared | passed | 0.2 |
+| Shared precision is the share of flagged instances that are shared | passed | 0.3 |
 | A background request reused by one episode is a shared instance | passed | 0.1 |
 
-### `tests/test_security.py` (16 of 16 passed)
+### `tests/test_security.py` (20 of 20 passed)
 
 What the security assessment (bandit) led to: safe XES attributes, a downloader that only talks to MITOS, and limits a loaded project cannot exceed.
 
 | Test case | Result | Seconds |
 |---|---|---:|
 | Xml attributes are escaped and cleaned | passed | 0.0 |
-| An xes log with awkward labels is well formed | passed | 2.6 |
+| An xes log with awkward labels is well formed | passed | 5.1 |
 | The journey log xes is well formed | passed | 0.0 |
 | The downloader only fetches from the mitos api | passed | 0.0 |
 | A procedure id cannot name a file outside the cache | passed | 0.0 |
@@ -321,9 +379,13 @@ What the security assessment (bandit) led to: safe XES attributes, a downloader 
 | Values that would run away stop a run (<lambda>-window) | passed | 0.2 |
 | Values that would run away stop a run (<lambda>-rate for 30-44) | passed | 0.2 |
 | Values that would run away stop a run (<lambda>-rate) | passed | 0.2 |
-| Values that would run away stop a run (<lambda>-chance) | passed | 0.2 |
-| Values that would run away stop a run (<lambda>-delay) | passed | 0.2 |
-| Values that would run away stop a run (<lambda>-background) | passed | 0.2 |
-| Values that would run away stop a run (<lambda>-max_attempts) | passed | 0.2 |
-| Values that would run away stop a run (<lambda>-retry_probability) | passed | 0.2 |
+| Values that would run away stop a run (<lambda>-chance) | passed | 0.3 |
+| Values that would run away stop a run (<lambda>-delay) | passed | 0.3 |
+| Values that would run away stop a run (<lambda>-background) | passed | 0.3 |
+| Values that would run away stop a run (<lambda>-max_attempts) | passed | 0.3 |
+| Values that would run away stop a run (<lambda>-retry_probability) | passed | 0.3 |
 | Values that would run away stop a run (<lambda>-evidence_depth) | passed | 0.2 |
+| The downloader reads plain and gzipped answers (False-None) | passed | 0.0 |
+| The downloader reads plain and gzipped answers (True-gzip) | passed | 0.0 |
+| The downloader reads plain and gzipped answers (True-None) | passed | 0.0 |
+| The downloader refuses an answer it cannot read | passed | 0.0 |

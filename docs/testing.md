@@ -39,11 +39,10 @@ The golden test and the rule tests complement each other. The golden test
 notices *any* change to the generator, including an intended one, but cannot
 say what went wrong. The rule tests state each promise separately, so a
 failure names the broken rule, and an intended change of behaviour only
-requires regenerating `out/`. Until it is regenerated, the golden test is
-marked as an expected failure with its reason; the mark is strict, so the
-test fails again, as a reminder to remove it, once `out/` is reproduced.
-`out/` currently awaits regeneration: pull request 22 changed when a repeat
-counts, and issue 23 will change the background rates.
+requires regenerating `out/`. While it waits to be regenerated, the golden
+test can be marked as an expected failure with its reason; the mark must be
+strict, so that the test fails again, as a reminder to remove it, once `out/`
+is reproduced. A release refuses the mark (`--runxfail`).
 
 ## Security
 

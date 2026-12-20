@@ -201,15 +201,15 @@ your own machine and 5,000 when hosted, where the whole log is held in memory
 on a shared machine; set `MITOS_MAX_CITIZENS` to change that, or use the
 command line.
 
-With the defaults (2,000 citizens, seed 1) the log has 77,766 events in 10,688
-service instances of 55 services, used by 1,757 citizens (the others used no
-service in the window). 4,788 instances belong to 948 life-event episodes and
-5,900 are background. 26 instances serve more than one purpose: 7 belong to
-one episode and were reused by another, and 19 are background uses that an
-episode later reused.
+With the defaults (2,000 citizens, seed 1) the log has 121,367 events in 14,839
+service instances of 55 services, used by 1,902 citizens (the others used no
+service in the window). 4,373 instances belong to 885 life-event episodes and
+10,466 are background, solemn declarations above all. 22 instances serve more
+than one purpose: 7 belong to one episode and were reused by another, and 15
+are background uses that an episode later reused.
 
 `--rate-scale 4` multiplies every life-event rate. It is a stress test: the
-episodes of one citizen overlap far more often, and about 1 instance in 160 is
+episodes of one citizen overlap far more often, and about 1 instance in 175 is
 shared.
 
 ## Words used here
@@ -372,8 +372,8 @@ every time.
 - **Bundled values.** The private-sector old-age pension is set at 5% (a
   small value standing for second careers, such as the military or education,
   that the scenario does not list) and the first-year registration at 10% (a
-  second degree). With them, the default log leaves out 5 second retirements
-  and 2 second registrations.
+  second degree). With them, the default log leaves out 1 second retirement
+  and 4 second registrations.
 - **Not a retry.** A request that failed or was abandoned is retried inside
   its life event whatever the file says; services that wait for a skipped one
   are skipped with it.
@@ -565,7 +565,7 @@ pip install pytest pytest-cov bandit
 python -m pytest tests -q
 ```
 
-About 165 test cases (all passing; see
+About 220 test cases (all passing; see
 [docs/test_results.md](docs/test_results.md), case by case): worked examples
 whose answers were computed by hand, the rules every generated log promises
 (durations within the MITOS bounds, counter steps in office hours, the retry
@@ -581,7 +581,7 @@ Three checks judge the tests themselves, described in
   first scan, and a review of what it cannot see, led to a downloader that
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
-- **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
+- **Coverage.** About 95% of the statements (`python -m pytest tests --cov`).
 - **Mutation.** `python tests/mutation_check.py --without-golden` plants 42
   realistic bugs one at a time; the tests catch every one.
 
@@ -653,27 +653,32 @@ other two.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Journeys clean |
 |---|---|---|---|---|---|
-| Mixture, overlapping | 82% | 93% | 87% | 82% | 78% |
-| Mixture, partition | 75% | 97% | 85% | 93% | 77% |
-| Hawkes, overlapping | 93% | 87% | 90% | 83% | 92% |
-| Hawkes, partition | 93% | 86% | 89% | 83% | 92% |
-| Latent, overlapping | 92% | 79% | 85% | 78% | 87% |
-| Latent, partition | 92% | 78% | 85% | 78% | 88% |
-| Best fixed gap (30 days) | 73% | 73% | 73% | 76% | 72% |
+| Mixture, overlapping | 84% | 94% | 89% | 80% | 79% |
+| Mixture, partition | 77% | 98% | 86% | 94% | 78% |
+| Hawkes, overlapping | 91% | 88% | 89% | 81% | 91% |
+| Hawkes, partition | 91% | 87% | 89% | 81% | 92% |
+| Latent, overlapping | 86% | 84% | 85% | 76% | 80% |
+| Latent, partition | 88% | 80% | 84% | 74% | 81% |
+| Best fixed gap (30 days) | 58% | 77% | 66% | 75% | 55% |
+
+The learnt methods hold up under the unrelated use that surrounds the life
+events; a fixed gap does not. On the default log of release 1.1.0, with 1.5
+unrelated requests per citizen and year instead of today's 2.6, the 30-day gap
+reached 73% F1 and the learnt methods 85% to 90%, about what they reach now.
 
 On a 10,000-citizen log the latent model's 12 kinds include one for seven of
-the eight scenarios, and 94% of its journeys fall in the kind of their
-scenario. Starting university, the smallest scenario, shares its kinds with
-other life events there; whether a small scenario gets a kind of its own
-varies from one log to the next (on the default log it does).
+the eight scenarios, and 82% of its journeys fall in the kind of their
+scenario. The birth of a child shares a kind with losing a job and starting
+university there; which scenario misses out varies from one log to the next
+(on the default log, getting married, with 90% of journeys in the right kind).
 
 Precision and recall are over pairs of instances: "share a journey" against
 "share a true episode". These are prototypes, with hand-set thresholds and no
 control for the number of service pairs tested.
 
 **No log-only method finds the truly shared instances.** With `--rate-scale 4`
-and 10,000 citizens, 779 instances are shared; the overlapping mixture puts 9%
-of them in two journeys, Hawkes 2% and the latent model 2%. Overlap helps by not
+and 10,000 citizens, 813 instances are shared; the overlapping mixture puts 7%
+of them in two journeys, Hawkes 3% and the latent model 2%. Overlap helps by not
 merging two episodes through a bridge, not by recognising a reused certificate.
 A reuse leaves no event: the second episode simply lacks a request.
 
@@ -695,11 +700,11 @@ earlier A the citizen holds; that A stays in its own journey too.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Shared found |
 |---|---|---|---|---|---|
-| Hawkes | 93% | 87% | 90% | 83% | 0% |
-| Hawkes + register | 91% | 92% | 91% | 89% | 77% |
-| Mixture + register | 81% | 97% | 88% | 89% | 77% |
-| Latent + register | 90% | 83% | 86% | 82% | 73% |
-| Register only | 94% | 29% | 44% | 39% | 50% |
+| Hawkes | 91% | 88% | 89% | 81% | 14% |
+| Hawkes + register | 89% | 93% | 91% | 89% | 82% |
+| Mixture + register | 83% | 97% | 89% | 85% | 55% |
+| Latent + register | 85% | 87% | 86% | 81% | 68% |
+| Register only | 93% | 31% | 46% | 39% | 45% |
 
 The register alone is precise and badly incomplete, worse than a fixed gap:
 it knows that a pension needs a certificate, not that a move brings both a
@@ -709,8 +714,8 @@ does the one thing learning cannot, and little else.
 Read these numbers with care. The generator built its bundles from the same
 evidence links, so the register fits this data better than it would fit real
 logs, where not every requirement is exercised and not every dependency is
-written down. The default dataset has only 26 shared instances; with
-`--rate-scale 4` and 10,000 citizens (779 of them) Hawkes + register finds 73%.
+written down. The default dataset has only 22 shared instances; with
+`--rate-scale 4` and 10,000 citizens (813 of them) Hawkes + register finds 75%.
 
 ## From journeys to an answer
 
@@ -743,10 +748,10 @@ the kind of life event as the case attribute `kind` when it is known.
 | `repeated_requests.csv` | Services requested more than once inside a journey. |
 
 On the default dataset, with the true episodes, the strongest candidates are
-*Solemn declaration* then *Greek passport* (195 journeys, 2 days apart, two
-ministries), *MyPhoto* then *Greek passport* (180 journeys) and *Declaration
-of a death* then *Death registration act* (141 journeys). The
-death registration act is requested again in 69% of the journeys that hold it:
+*MyPhoto* then *Greek passport* (184 journeys, 3 days apart, two ministries),
+*Solemn declaration* then *Greek passport* (179 journeys) and *Declaration of
+a death* then *Death registration act* (130 journeys). The death
+registration act is requested again in 62% of the journeys that hold it:
 the duplication an integration would remove.
 
 ### From tables to recommendations
@@ -789,7 +794,7 @@ nobody wrote down.
 and a lift of 1.5. An unordered pair is left out when both services already
 belong to the entry point of their life event: the entry point says once what
 the pairs would say for every two of its services. On the default dataset that
-leaves 93 recommendations, 24 of them unordered pairs.
+leaves 84 recommendations, 18 of them unordered pairs.
 
 **Failed requests.** `truth_instances.csv` says how each request ended, as a
 real system's status field would. With it, each recommendation counts the
@@ -813,11 +818,11 @@ lift is low) and effort (full at level 1, down to 55% at level 4). The weights a
 they make the ranking reproducible and open to argument, not right.
 
 On the default dataset the list opens with one entry point for getting a
-passport (253 journeys, two organisations, 109 failed requests among those
-concerned, score 48), then *Death registration act* and *Certificate of
-closest relatives* as one step (120 journeys, one organisation, confirmed by
-MITOS, score 43), then one entry point for a death in the family (141
-journeys, score 40).
+passport (241 journeys, two organisations, 92 failed requests among those
+concerned, score 52), then *Death registration act* and *Certificate of
+closest relatives* as one step (104 journeys, one organisation, confirmed by
+MITOS, score 44), then one entry point for a death in the family (130
+journeys, score 38).
 
 **The ranking travels with the log.** `journey_log` carries it as attributes:
 
@@ -855,7 +860,7 @@ timestamps.
 The model for *Getting a passport*, in BPMN notation, with the organisations as
 coloured boxes: MyPhoto and the solemn declaration (Digital Governance) before the
 issuance (Citizen Protection), and a birth certificate (Interior) only when
-none is valid. Both pictures are from PM4Py-UCM 0.10.0rc6. The app of that
+none is valid. Both pictures are from PM4Py-UCM 0.10.1. The app of that
 version divides each kind into smaller maps; this one is the kind as a single
 map, as the Python call above gives it.
 

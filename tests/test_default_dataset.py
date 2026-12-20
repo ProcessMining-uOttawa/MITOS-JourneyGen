@@ -47,10 +47,6 @@ def catalogue_of(date: str, tmp_path) -> g.Catalogue:
     return g.Catalogue(str(path), translations)
 
 
-# out/ was made before repeat likelihoods were judged by time (pull request 22);
-# it is regenerated once issue 23 has settled the background rates. Strict: the
-# test reports it as soon as out/ is reproduced, and this mark must then go.
-@pytest.mark.xfail(strict=True, reason="out/ awaits regeneration (issue 23)")
 def test_out_is_reproduced_by_seed_1(tmp_path):
     with open(os.path.join(ROOT, "out", "manifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
