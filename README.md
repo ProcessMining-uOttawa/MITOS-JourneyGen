@@ -47,7 +47,7 @@ not been used for a while it sleeps, and waking it takes about a minute.
 
 ## Quick start
 
-Python 3.10 or later. The generator uses the standard library only; the methods
+Python 3.11 or later (the app needs Streamlit 1.68, which needs it). The generator uses the standard library only; the methods
 in `prototype/` need `pip install -r prototype/requirements.txt`.
 
 ```bash
@@ -312,9 +312,10 @@ belongs to that episode too. So the true grouping is not a partition.
    between the minimum and maximum that MITOS gives. Counter steps happen in
    office hours. An unsuccessful or abandoned instance is usually retried.
 6. **Background.** Each citizen also uses popular services on their own, at
-   random times. These are often the same services that scenarios pull in as
-   evidence (solemn declaration, tax clearance, family-status certificate), so
-   they co-occur with everything by chance.
+   random times, each service at its own yearly rate. These are often the
+   same services that scenarios pull in as evidence (solemn declaration, tax
+   clearance, family-status certificate), so they co-occur with everything by
+   chance.
 
 Two properties are deliberate, because they are what makes the problem hard:
 
@@ -338,7 +339,8 @@ MITOS's** (but for the one refusal step marked as synthetic, in step 4 above).
 **Everything else is an assumption of this dataset**: which procedures
 form a scenario, how often a life event happens, the probability that a citizen
 starts each procedure, the delays, the reuse and retry behaviour, the
-background rates. None of it is measured. Change it in `scenarios.json`; the
+background rates. None of it is measured yet, though a background rate can
+come from usage statistics and says so. Change it in `scenarios.json`; the
 file explains each key.
 
 To add a scenario, look up the procedure ids on mitos.gov.gr, add a block, and
@@ -388,6 +390,56 @@ every time.
   Inspect is of requests, not life events: one life event can leave out one
   request and make others, and a likelihood of 0 still lets a citizen whose
   earlier request failed try again in a later life event.
+
+### Background use
+
+Each background service has its own rate in `scenarios.json`: how many times
+a year an average citizen requests it for a reason unrelated to any life
+event.
+
+```json
+"265882": {"per_year": 1.31, "service": "Solemn declaration and electronic solemn declaration",
+           "source": "GRNET (EDYTE SA): 5,526,545 solemn declarations issued through gov.gr in 2022 ..."}
+```
+
+- **From statistics.** A yearly count of requests divided by the population
+  is the rate, so a published figure goes straight in. Subtract the requests
+  the scenarios already make as evidence, which the log adds on top, and say
+  in `source` which period, channel and population the figure covers.
+- **One service at a time.** Changing one rate leaves the others as they
+  were. In the log, a citizen's background requests are drawn at the total
+  of the rates, each picking its service in proportion to them, which is the
+  same as drawing every service at its own rate. Some citizens use services
+  more than others (a random activity level, 1 on average).
+- **By age group, if needed.** `"by_age": {"75+": 0.5}` sets the rate for
+  some age groups; 0 means that group never requests the service. In the
+  app, the age columns show each group's rate. A cell left at the general
+  rate follows it when the general rate changes; a cell changed to another
+  value becomes that group's own rate. (A group's own rate equal to the
+  general rate is the same thing until the general rate changes, when it
+  follows.) Rows can be deleted from the table; a service is added with the
+  search below it.
+- **Bundled values.** The solemn declaration and the authorisation are
+  fitted to GRNET's counts of documents issued through gov.gr in 2022
+  (5,526,545 and 1,515,062; the Ministry of Digital Governance's *Four-year
+  programme of the National Policy on Administrative Procedures 2020-2024*,
+  January 2023, section 3.1), over the 8.75 million adults of the 2021
+  census: 0.632 and 0.173 issued per adult and year. GRNET counts documents
+  issued online, so `docs/calibrate_background.py` fits the rate at which
+  the log's *completed digital* requests match those counts, once the
+  scenarios' own are subtracted: 1.31 and 0.176 requests a year, in both
+  channels. The counter part is inferred, not measured. Rerun the script
+  when the scenarios, the channels or the failure model change; it also
+  prints what the log gives with the configured rates. The solemn
+  declaration is by far the most frequent request, as people who know Greek
+  public services say. The other services keep their share of the 1.5 a year
+  of release 1.1.0, as assumptions; each entry says which.
+- **In the app**, the Population view shows the rates in a table, with a
+  column per age group on request and the total below it.
+- **Older files.** Releases up to 1.1.0 gave one `rate_per_year` shared by
+  relative weights. Such a file, or a project saved then, is read as it was
+  and gives the log it gave; the app converts it to rates per service only
+  when a value is changed.
 
 ## The catalogue
 
@@ -530,7 +582,7 @@ Three checks judge the tests themselves, described in
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
 - **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 40
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 42
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a
