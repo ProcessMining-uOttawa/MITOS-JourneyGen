@@ -67,6 +67,12 @@ every event carries its completion in `time:timestamp` and its start in
 `start_timestamp`, the convention PM4Py reads as an interval log. The ground
 truth is CSV either way. A run of more than a few seconds reports its progress.
 
+Use `--format csv-ocel` or select **CSV and OCEL 2.0** in Generate to include
+two OCEL 2.0 JSON files alongside the CSV dataset. Give a discovery method
+`portal.ocel.json` alone. Keep `ground_truth.ocel.json` for evaluation.
+See [OCEL export and analysis](docs/ocel.md) for the object model, evidence
+semantics and conversion of existing CSV datasets.
+
 ## Command lines
 
 Everything the app does is also a command; each one explains its options
@@ -90,7 +96,8 @@ python bundles.py out/ --journeys out/journeys_hawkes.csv
 
 | Command | What it does | Main options |
 |---|---|---|
-| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both`, `--gzip`, `--lang en\|el\|both`, `--repeats` (`repeats.json` with the bundled scenarios), `--no-repeats`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
+| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both\|csv-ocel`, `--gzip`, `--lang en\|el\|both`, `--repeats` (`repeats.json` with the bundled scenarios), `--no-repeats`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
+| `ocel_export.py FOLDER` | Writes `portal.ocel.json` (OCEL 2.0) from a dataset's `events.csv` and `services.csv` | `--ground-truth` (writes `ground_truth.ocel.json` instead, from the truth files too) |
 | `bundles.py FOLDER` | From journeys to an answer: the journey-level log for PM4Py-UCM and the ranked integration opportunities | `--journeys` (a method's journeys; the true episodes otherwise), `--min-size` (2), `--no-register` |
 | `prototype/discover.py FOLDER` | Journeys by a delay mixture per pair of services | `--link-at` (0.5) |
 | `prototype/hawkes.py FOLDER` | Journeys by a Hawkes process | `--verbose` |
@@ -228,6 +235,7 @@ shared.
 | Evidence | A procedure that another requires, according to MITOS. |
 | Journey | What a method believes is an episode. In `journey_log`, a journey is the case and a service is the activity. |
 | Ground truth | Which episode each instance belongs to, as the generator made it. See [Reading the ground truth](#reading-the-ground-truth). |
+| Object (OCEL 2.0) | In the object-centric logs, a citizen, a service request or an organisation, and in the ground-truth file an episode. An event can belong to several objects: a step belongs to its request and to its citizen at once, so no single case notion has to be chosen. |
 
 ## What is written
 
@@ -237,11 +245,16 @@ shared.
 | `truth_instances.csv` | Ground truth per instance: which episode it belongs to, or background. |
 | `truth_episodes.csv` | Ground truth per episode: scenario, life-event time, span, services in order. |
 | `services.csv` | The services that occur, with their MITOS ids, Greek titles and links. |
+| `portal.ocel.json` | With `--format csv-ocel`: the log as OCEL 2.0, object-centric. Each step is an event linked to its service request and its citizen; organisations own the requests. See [docs/ocel.md](docs/ocel.md). |
+| `ground_truth.ocel.json` | With `--format csv-ocel`: the same events and objects, plus the episodes and which requests each episode started, reused, or used as evidence. For scoring only. |
 | `manifest.json` | Arguments, seed, counts and the date of the MITOS snapshot. `life_events` gives, by scenario, the life events drawn, those that left a request, and the requests left out because the citizen had obtained the service before. |
 
 The default dataset is included in `out/`, so it can be used without running
 anything. Its log is there twice: `events.csv`, and `events.xes.gz` with the
-same events for tools that read XES (made with `--format both --gzip`).
+same events for tools that read XES (made with `--format both --gzip`). The
+OCEL 2.0 files are not bundled (about 50 MB each for the default dataset):
+`python ocel_export.py out` and `python ocel_export.py out --ground-truth`
+write them from the bundled CSV files in about ten seconds.
 
 `events.csv` carries no hint of the bundles. Keep the `truth_*` files away from
 the method under test and use them only to score it.
@@ -582,7 +595,7 @@ Three checks judge the tests themselves, described in
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
 - **Coverage.** About 95% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 42
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 44
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a

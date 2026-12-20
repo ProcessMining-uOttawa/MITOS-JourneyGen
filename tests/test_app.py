@@ -101,7 +101,8 @@ def test_unrealistic_values_are_pointed_out_where_they_are_set():
 
 
 @pytest.mark.parametrize("fmt, log_file", [("CSV", "events.csv"),
-                                           ("XES, gzipped", "events.xes.gz")])
+                                           ("XES, gzipped", "events.xes.gz"),
+                                           ("CSV and OCEL 2.0", "portal.ocel.json")])
 def test_generate_inspect_and_score(fmt, log_file):
     at = go(start(), "Generate")
     next(n for n in at.number_input if n.label == "Citizens").set_value(300)
@@ -113,7 +114,8 @@ def test_generate_inspect_and_score(fmt, log_file):
     assert result["manifest"]["arguments"]["citizens"] == 300
     names = zipfile.ZipFile(io.BytesIO(result["zip"])).namelist()
     assert log_file in names and "truth_instances.csv" in names and "scenarios.json" in names
-    assert ("events.csv" in names) == (fmt == "CSV")
+    assert ("events.csv" in names) == (fmt != "XES, gzipped")
+    assert ("ground_truth.ocel.json" in names) == (fmt == "CSV and OCEL 2.0")
 
     go(at, "Inspect")
     assert any(m.label == "Episodes" for m in at.metric)

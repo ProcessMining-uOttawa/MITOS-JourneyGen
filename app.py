@@ -909,13 +909,16 @@ def view_generate() -> None:
         float(s["rate_scale"]), min_value=0.1, max_value=20.0, step=0.5,
         help="Above 1, the episodes of one citizen overlap more often: a stress test.")
     c1, c2 = st.columns(2)
-    formats = ["CSV", "XES, gzipped", "CSV and XES"]
+    formats = ["CSV", "XES, gzipped", "CSV and XES", "CSV and OCEL 2.0"]
     s["format"] = sticky(c1.radio, "Log format", "w_format",
                          s["format"] if s["format"] in formats else formats[0],
                          options=formats, horizontal=True,
                          help="XES holds a trace per service instance; every event has its "
                                 "completion in time:timestamp and its start in start_timestamp. "
-                                "The ground truth is CSV either way.")
+                                "The ground truth is CSV either way. OCEL 2.0 adds two "
+                                "object-centric logs: portal.ocel.json for a method, and "
+                                "ground_truth.ocel.json, which also links each request to its "
+                                "episodes, for scoring it.")
     langs = {"en": "English", "el": "Greek", "both": "English and Greek"}
     s["lang"] = sticky(c2.radio, "Labels", "w_lang", s["lang"], options=list(langs),
                        format_func=langs.get, horizontal=True,
@@ -923,11 +926,13 @@ def view_generate() -> None:
     if problems:
         return
     est = estimated(json.dumps(cfg, sort_keys=True), int(s["citizens"]), float(s["rate_scale"]))
-    size = {"CSV": est["csv_mb"], "XES, gzipped": est["xes_gz_mb"],
-            "CSV and XES": est["csv_mb"] + est["xes_gz_mb"]}[s["format"]]
+    parts = {"CSV": ("csv",), "XES, gzipped": ("xes_gz",), "CSV and XES": ("csv", "xes_gz"),
+             "CSV and OCEL 2.0": ("csv", "ocel")}[s["format"]]
+    size = sum(gen.log_megabytes(est["events"], part, s["lang"]) for part in parts)
+    size_text = f", a log of about {size:,.0f} MB before zipping"
     long_run = est["seconds"] > 20
     st.info(f"Expect about {est['events']:,} events in {est['instances']:,} service instances "
-            f"and {est['episodes']:,} episodes, a log of about {size:,.0f} MB, in about "
+            f"and {est['episodes']:,} episodes{size_text}, in about "
             f"{duration(est['seconds'])} on this machine. This is an estimate from a short "
             "trial run." + (" Progress is shown while it runs, and it can be stopped."
                             if long_run else ""))
@@ -1001,7 +1006,8 @@ def run_generation(est: dict) -> None:
     s = ss.settings
     for stale in ("result", "scores", "found", "kinds"):
         ss.pop(stale, None)
-    fmt = {"CSV": "csv", "XES, gzipped": "xes", "CSV and XES": "both"}[s["format"]]
+    fmt = {"CSV": "csv", "XES, gzipped": "xes", "CSV and XES": "both",
+           "CSV and OCEL 2.0": "csv-ocel"}[s["format"]]
     stages = ["Simulating citizens", "Sorting instances", "Writing the log and the ground truth",
               "Packing the download"]
     title_at = st.empty()

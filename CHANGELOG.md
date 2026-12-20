@@ -31,6 +31,17 @@ with 1.1.0 still gives the log it gave (checked byte for byte).
   file given with `--scenarios` and saved without likelihoods runs without
   them, as the app runs such a project.
 
+**Object-centric logs (#18)**
+
+- `--format csv-ocel`, or *CSV and OCEL 2.0* in Generate, adds two OCEL 2.0
+  JSON logs beside the CSV: `portal.ocel.json`, for a method, with each step
+  as an event linked to its service request and its citizen, and the
+  organisation that owns each request; and `ground_truth.ocel.json`, the
+  same plus Episode objects and which requests each episode started,
+  reused, or used as evidence. `ocel_export.py` converts an existing CSV
+  dataset. Standard library only; both files load in PM4Py from the request
+  and the citizen perspectives. Exporter and tests by the Codex review.
+
 **Background use (#23)**
 
 - Each background service has its own rate, requests per citizen and year,
@@ -75,7 +86,7 @@ with 1.1.0 still gives the log it gave (checked byte for byte).
 **Tests**
 
 - 221 test cases (165 in 1.1.0), each new one checked to fail before its
-  change; 95% statement coverage; 42 planted bugs, all caught.
+  change; 95% statement coverage; 44 planted bugs, all caught.
 
 ## 1.1.0 - 2026-12-19
 
