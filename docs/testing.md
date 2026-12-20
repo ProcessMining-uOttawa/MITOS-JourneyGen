@@ -146,7 +146,7 @@ request:
 
 | Job | Runs |
 |---|---|
-| Linux, Python 3.10 and 3.13; Windows, Python 3.12 | A command-line smoke run, then all tests with coverage (floor 85%). Windows matters: the golden test checks the same bytes on both systems. |
+| Linux, Python 3.11 and 3.13; Windows, Python 3.12 | A command-line smoke run, then all tests with coverage (floor 85%). Windows matters: the golden test checks the same bytes on both systems. |
 | Security scan | bandit with `bandit.yaml`; any finding fails. |
 | Code checks | ruff and mypy, set in `pyproject.toml`. Ruff checks errors only, not style: undefined names, unused imports and variables, syntax errors, likely mistakes such as a `zip()` of lists of different lengths. Mypy checks the types the code states. Both versions are pinned, so that a new release of a checker cannot fail a build that nothing else changed. |
 
