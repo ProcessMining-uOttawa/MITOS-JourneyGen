@@ -498,3 +498,68 @@ def test_the_background_table_of_the_app_becomes_rates_per_service():
     again = g.background_from_table([dict(rows[0], **{"per year": 2.0})], new,
                                     groups, by_age=False)
     assert again["services"][SOLEMN]["by_age"] == {"75+": 0.5}
+
+
+# -- the Poisson sampler ---------------------------------------------------------
+@pytest.mark.parametrize("mean", [1000, 2000, 5000])
+def test_a_large_poisson_mean_is_drawn_without_underflow(mean):
+    # exp(-mean) underflows past about 745: draws stalled near 746 whatever the mean
+    import random
+    import statistics
+    rng = random.Random(1)
+    draws = [g.poisson(rng, mean) for _ in range(400)]
+    assert statistics.mean(draws) == pytest.approx(mean, rel=0.01)
+    assert statistics.pvariance(draws) == pytest.approx(mean, rel=0.2)
+
+
+def test_a_small_poisson_mean_spends_the_random_numbers_as_before():
+    import math
+    import random
+
+    def knuth(rng, lam):                       # the sampler of releases up to 1.1.0
+        if lam <= 0:
+            return 0
+        limit, k, p = math.exp(-lam), 0, 1.0
+        while True:
+            p *= rng.random()
+            if p <= limit:
+                return k
+            k += 1
+
+    for mean in (0.3, 3.0, 47.5, 500.0):
+        a, b = random.Random(7), random.Random(7)
+        assert [g.poisson(a, mean) for _ in range(200)] == [knuth(b, mean) for _ in range(200)]
+
+
+@pytest.mark.parametrize("background, words", [
+    ({"rate_per_year": "1.5", "services": {SOLEMN: 1}}, "rate_per_year"),
+    ({"rate_per_year": None, "services": {SOLEMN: 1}}, "rate_per_year"),
+    ({"rate_per_year": float("inf"), "services": {SOLEMN: 1}}, "rate_per_year"),
+    ({"rate_per_year": 1.5, "services": {SOLEMN: "10"}}, "weight"),
+    ({"rate_per_year": 1.5, "services": {SOLEMN: -1}}, "weight"),
+    ({"rate_per_year": 1.5, "services": {SOLEMN: 0}}, "no service to draw from"),
+    ({"services": {SOLEMN: {"per_year": 1, "by_age": ["18-29"]}}}, "by_age"),
+    ({"services": {SOLEMN: {"per_year": 1, "by_age": {"18-29": "two"}}}}, "18-29"),
+    ({"services": [SOLEMN]}, "procedure id"),
+])
+def test_a_background_the_generator_cannot_read_is_refused_by_the_check(background, words):
+    cfg = dict(copy.deepcopy(BUNDLED), background=background)
+    problems = g.check(CAT, cfg)
+    assert any(words in p for p in problems), problems
+
+
+def test_a_legacy_background_with_valid_values_still_passes():
+    cfg = dict(copy.deepcopy(BUNDLED), background={"rate_per_year": 1.5,
+                                                   "services": {SOLEMN: 0.5, AUTHORISATION: 2}})
+    assert not g.check(CAT, cfg)
+
+
+def test_the_table_is_read_against_the_background_it_was_built_from():
+    # the app reads its table back on every rerun, against the same original
+    groups = list(BUNDLED["population"]["age_groups"])
+    original = {"services": {SOLEMN: {"per_year": 0.94, "source": "x"}}}
+    shown = {"id": SOLEMN, "source": "x", **dict.fromkeys(groups, 0.94)}
+    once = g.background_from_table([dict(shown, **{"per year": 1.2})], original, groups, True)
+    again = g.background_from_table([dict(shown, **{"per year": 1.2})], original, groups, True)
+    assert once == again and "by_age" not in once["services"][SOLEMN]
+    assert {g.background_rates(once, a)[0] for a in groups} == {1.2}

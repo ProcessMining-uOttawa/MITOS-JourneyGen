@@ -398,7 +398,7 @@ a year an average citizen requests it for a reason unrelated to any life
 event.
 
 ```json
-"265882": {"per_year": 0.94, "service": "Solemn declaration and electronic solemn declaration",
+"265882": {"per_year": 1.31, "service": "Solemn declaration and electronic solemn declaration",
            "source": "GRNET (EDYTE SA): 5,526,545 solemn declarations issued through gov.gr in 2022 ..."}
 ```
 
@@ -412,19 +412,28 @@ event.
   same as drawing every service at its own rate. Some citizens use services
   more than others (a random activity level, 1 on average).
 - **By age group, if needed.** `"by_age": {"75+": 0.5}` sets the rate for
-  some age groups; 0 means that group never requests the service.
-- **Bundled values.** The solemn declaration and the authorisation come from
-  GRNET's counts of documents issued through gov.gr in 2022 (5,526,545 and
-  1,515,062; the Ministry of Digital Governance's *Four-year programme of
-  the National Policy on Administrative Procedures 2020-2024*, January 2023,
-  section 3.1), over the 8.75 million adults of the 2021 census. The
-  requests the scenarios already make as evidence are subtracted, and the
-  rest is divided by the share the generator sends through the digital
-  channel, since GRNET counts only that one: 0.94 and 0.15 a year, and the
-  log's digital declarations match GRNET's count. The solemn declaration is
-  by far the most frequent request, as people who know Greek public services
-  say. The other services keep their share of the 1.5 a year of release
-  1.1.0, as assumptions; each entry says which.
+  some age groups; 0 means that group never requests the service. In the
+  app, the age columns show each group's rate. A cell left at the general
+  rate follows it when the general rate changes; a cell changed to another
+  value becomes that group's own rate. (A group's own rate equal to the
+  general rate is the same thing until the general rate changes, when it
+  follows.) Rows can be deleted from the table; a service is added with the
+  search below it.
+- **Bundled values.** The solemn declaration and the authorisation are
+  fitted to GRNET's counts of documents issued through gov.gr in 2022
+  (5,526,545 and 1,515,062; the Ministry of Digital Governance's *Four-year
+  programme of the National Policy on Administrative Procedures 2020-2024*,
+  January 2023, section 3.1), over the 8.75 million adults of the 2021
+  census: 0.632 and 0.173 issued per adult and year. GRNET counts documents
+  issued online, so `docs/calibrate_background.py` fits the rate at which
+  the log's *completed digital* requests match those counts, once the
+  scenarios' own are subtracted: 1.31 and 0.176 requests a year, in both
+  channels. The counter part is inferred, not measured. Rerun the script
+  when the scenarios, the channels or the failure model change; it also
+  prints what the log gives with the configured rates. The solemn
+  declaration is by far the most frequent request, as people who know Greek
+  public services say. The other services keep their share of the 1.5 a year
+  of release 1.1.0, as assumptions; each entry says which.
 - **In the app**, the Population view shows the rates in a table, with a
   column per age group on request and the total below it.
 - **Older files.** Releases up to 1.1.0 gave one `rate_per_year` shared by

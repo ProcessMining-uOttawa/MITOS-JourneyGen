@@ -249,6 +249,10 @@ with st.sidebar:
             loaded = doc["config"] if "config" in doc else doc
             for part in ("window", "population", "behaviour", "background", "scenarios"):
                 loaded[part]
+            shape = gen.format_problems(loaded)
+            if shape:
+                # refused before it replaces the project in use: nothing could show it
+                raise ValueError(" ".join(shape))
             # saved before repeat likelihoods existed: none, so that it gives the
             # log it gave then
             loaded.setdefault("repeats", {})
@@ -829,24 +833,34 @@ def background_table(bg: dict, groups: list) -> None:
                             + ["service", "source"])
 
     name = f"bg:{len(bg['services'])}:{by_age}"
-    edited = table(name, rows, num_rows="dynamic", disabled=["id", "service"], column_config={
+    key = f"{name}:{ss.version}"
+    if key not in ss or f"base:{key}" not in ss:
+        # The table is about to be built from bg. Its edits are read back
+        # against bg as it is now, on every rerun of the edit session: read
+        # against bg once updated, the age cells that follow the general rate
+        # would turn into rates of their own at its old value.
+        ss[f"orig:{key}"] = copy.deepcopy(bg)
+    # rows can be deleted; a service is added with the picker below the table
+    edited = table(name, rows, num_rows="delete", disabled=["id", "service"], column_config={
         "id": st.column_config.TextColumn(width="small"),
         "service": st.column_config.TextColumn(width="medium"),
         RATE: st.column_config.NumberColumn(min_value=0.0, max_value=50.0, step=0.001,
                                             format="%.3f", width=90,
                                             help="How many times a year an average citizen "
                                                  "requests this service, unrelated to any "
-                                                 "life event."),
+                                                 "life event. Left empty, it counts as 0."),
         "source": st.column_config.TextColumn(help="Where the rate comes from: a statistic "
                                                    "with its period, or an assumption."),
         **{a: st.column_config.NumberColumn(min_value=0.0, max_value=50.0, step=0.001,
                                             format="%.3f", width=90,
-                                            help=f"The rate for {a}.") for a in groups}})
-    base = ss[f"base:{name}:{ss.version}"]
-    if edited.equals(base):
+                                            help=f"The rate for {a}. Left at the rate per "
+                                                 "year, it follows it; left empty, it is "
+                                                 "the rate per year.") for a in groups}})
+    if edited.equals(ss[f"base:{key}"]):
         return
-    new = gen.background_from_table(edited.to_dict("records"), bg, groups, by_age,
-                                    names={pid: title(pid) for pid in bg["services"]},
+    original = ss[f"orig:{key}"]
+    new = gen.background_from_table(edited.to_dict("records"), original, groups, by_age,
+                                    names={pid: title(pid) for pid in original["services"]},
                                     rate=RATE)
     bg.clear()
     bg.update(new)

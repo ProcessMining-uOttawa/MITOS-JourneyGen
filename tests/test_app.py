@@ -503,7 +503,7 @@ def test_background_rates_are_shown_per_service_with_their_sources():
     at = go(start(), "Population")
     shown = background_shown(at).set_index("id")
     assert {"per year", "source"} <= set(shown.columns)
-    assert shown.loc["265882", "per year"] == 0.94         # solemn declaration
+    assert shown.loc["265882", "per year"] == 1.31         # solemn declaration
     assert shown.loc["265882", "source"].startswith("GRNET")
     assert any("unrelated requests per citizen and year" in c.value for c in at.caption)
     next(t for t in at.toggle if t.label == "Rates differ by age group").set_value(True).run()
@@ -570,3 +570,51 @@ def test_a_project_with_its_own_background_rates_saves_loads_and_reproduces(tmp_
                and i["citizen"]["age"] == "75+") < sum(
         1 for i in run.instances if i["pid"] == "265882" and i["origin"] == "background"
         and i["citizen"]["age"] == "45-59")
+
+
+def test_a_new_general_rate_reaches_the_age_groups_after_further_edits():
+    """The table is read back on every rerun: a general rate changed once, then
+    another cell edited, must still reach the age groups that follow it."""
+    from unittest.mock import patch
+
+    import streamlit as st
+
+    at = go(start(), "Population")
+    next(t for t in at.toggle if t.label == "Rates differ by age group").set_value(True).run()
+    real = st.data_editor
+    edits = {"265882": 1.2}
+
+    def edited(data, **kw):
+        result = real(data, **kw)
+        if "per year" in data and "18-29" in data:       # the background table, by age
+            result = result.copy()
+            for pid, rate in edits.items():
+                result.loc[result.id == pid, "per year"] = rate
+        return result
+
+    with patch.object(st, "data_editor", edited):
+        at.run()
+        edits["439993"] = 0.3                             # then another service's rate
+        at.run()
+        at.run()
+    assert not at.exception, at.exception
+    bg = at.session_state["cfg"]["background"]
+    assert bg["services"]["265882"]["per_year"] == 1.2
+    assert "by_age" not in bg["services"]["265882"]                # every group follows it
+    assert bg["services"]["439993"]["per_year"] == 0.3
+    import generate as g
+    assert {g.background_rates(bg, a)[1]["265882"] for a in ("18-29", "75+")} == {1.2}
+
+
+def test_a_project_with_a_malformed_background_is_refused_without_breaking_the_app():
+    at = start()
+    with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    before = json.loads(json.dumps(at.session_state["cfg"]))
+    cfg["background"]["services"]["265882"]["by_age"] = ["18-29"]
+    box = next(w for w in at.sidebar.file_uploader if w.label == "Load project")
+    box.set_value(("bad.json", json.dumps(cfg).encode(), "application/json")).run()
+    assert not at.exception, at.exception
+    assert any("by_age" in e.value for e in at.error)
+    assert at.session_state["cfg"] == before                       # the project in use stays
+    go(at, "Population")

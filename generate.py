@@ -82,8 +82,19 @@ def xml_attr(value) -> str:
     return '"' + "".join(_XML_ESCAPES.get(ch, ch) for ch in text) + '"'
 
 
+POISSON_STEP = 500.0     # the largest mean drawn at once (exp(-745) underflows)
+
+
 def poisson(rng: random.Random, lam: float) -> int:
-    """A Poisson draw with mean ``lam`` (Knuth's method; 0 when ``lam`` <= 0)."""
+    """A Poisson draw with mean ``lam`` (Knuth's method; 0 when ``lam`` <= 0).
+
+    A mean above ``POISSON_STEP`` is split into equal parts drawn one after
+    the other: a sum of independent Poisson draws is a Poisson draw, and
+    Knuth's method, which compares against exp(-mean), would otherwise stall
+    where that underflows. Smaller means are drawn as they always were."""
+    if lam > POISSON_STEP:
+        parts = math.ceil(lam / POISSON_STEP)
+        return sum(poisson(rng, lam / parts) for _ in range(parts))
     if lam <= 0:
         return 0
     limit, k, p = math.exp(-lam), 0, 1.0
@@ -750,10 +761,72 @@ class Generator:
         return manifest
 
 
+def format_problems(cfg: dict) -> list:
+    """Background and repeat entries written in a form the generator cannot
+    read, as sentences that show the expected form. A configuration with any
+    is refused before anything else reads it: by :func:`check`, and by the
+    app when a project is loaded."""
+    out: list = []
+
+    def amount(x) -> bool:
+        return number(x) and math.isfinite(x) and x >= 0
+
+    bg = cfg.get("background")
+    if not isinstance(bg, dict) or not isinstance(bg.get("services"), dict):
+        return ['Background use must list its services by procedure id, as "services": '
+                '{"265882": {"per_year": 0.94, "source": "..."}}.']
+    services = bg["services"]
+    if "rate_per_year" in bg:
+        # the format of releases up to 1.1.0: a total shared by weights
+        if any(isinstance(w, dict) for w in services.values()):
+            return ["Background use gives both a total rate_per_year and rates per service; "
+                    "remove rate_per_year, which the rates per service replace."]
+        if not amount(bg["rate_per_year"]):
+            out.append(f"The background rate_per_year is {bg['rate_per_year']!r}; it must be a "
+                       "number of 0 or more.")
+        for pid, w in services.items():
+            if not amount(w):
+                out.append(f"Background service {pid} has the weight {w!r}; a weight must be "
+                           "a number of 0 or more.")
+    else:
+        for pid, entry in services.items():
+            if not (isinstance(entry, dict) and amount(entry.get("per_year"))):
+                out.append(f"Background service {pid} is written {json.dumps(entry)}; write "
+                           f'it as "{pid}": {{"per_year": 0.5, "source": "..."}}, with the '
+                           "requests per citizen and year (0 or more).")
+                continue
+            by_age = entry.get("by_age", {})
+            if not isinstance(by_age, dict):
+                out.append(f"Background service {pid}: by_age is written {json.dumps(by_age)}; "
+                           'write a rate per age group, as "by_age": {"75+": 0.5}.')
+                continue
+            for group, rate in by_age.items():
+                if group not in cfg.get("population", {}).get("age_groups", {}):
+                    out.append(f"Background service {pid} gives a rate for {group!r}, "
+                               "which is not an age group of the population.")
+                elif not amount(rate):
+                    out.append(f"Background service {pid} gives {group} the rate {rate!r}; "
+                               "it must be a number of 0 or more.")
+    repeats = cfg.get("repeats", {})
+    if not isinstance(repeats, dict):
+        return out + ['Repeat likelihoods must be written by procedure id, as '
+                      '{"466053": {"repeat": 0.05}}.']
+    for pid, entry in repeats.items():
+        if not _ID.fullmatch(str(pid)):
+            out.append(f"Repeat likelihoods: {pid!r} is not a MITOS procedure id.")
+        elif not (isinstance(entry, dict) and number(entry.get("repeat"))):
+            out.append(f"Repeat likelihoods: {pid} is written {json.dumps(entry)}; write it "
+                       f'as "{pid}": {{"repeat": 0.05}}, with a number from 0 to 1.')
+    return out
+
+
 def check(cat: Catalogue, cfg: dict) -> list:
     """Problems that would stop or distort a run, as sentences. A scenario
     written against an older catalogue can name a procedure that MITOS has
     since withdrawn or emptied."""
+    shape = format_problems(cfg)
+    if shape:
+        return shape            # nothing below can read such entries
     out = []
 
     def usable(pid):
@@ -779,37 +852,9 @@ def check(cat: Catalogue, cfg: dict) -> list:
         why = usable(pid)
         if why:
             out.append(f"Background service {pid} {why}.")
-    if "rate_per_year" in bg:
-        # the format of releases up to 1.1.0: a total shared by weights
-        if any(isinstance(w, dict) for w in bg["services"].values()):
-            out.append("Background use gives both a total rate_per_year and rates per "
-                       "service; remove rate_per_year, which the rates per service replace.")
-        elif bg["rate_per_year"] > 0 and not bg["services"]:
-            out.append("Background use has a rate but no service to draw from.")
-    else:
-        for pid, entry in bg["services"].items():
-            if not (isinstance(entry, dict) and number(entry.get("per_year"))):
-                out.append(f"Background service {pid} is written {json.dumps(entry)}; write "
-                           f'it as "{pid}": {{"per_year": 0.5, "source": "..."}}, with the '
-                           "requests per citizen and year.")
-            elif not isinstance(entry.get("by_age", {}), dict):
-                out.append(f"Background service {pid}: by_age must give a rate per age group.")
-            else:
-                for group in entry.get("by_age", {}):
-                    if group not in cfg["population"]["age_groups"]:
-                        out.append(f"Background service {pid} gives a rate for {group!r}, "
-                                   "which is not an age group of the population.")
-    repeats = cfg.get("repeats", {})
-    if not isinstance(repeats, dict):
-        out.append('Repeat likelihoods must be written by procedure id, as '
-                   '{"466053": {"repeat": 0.05}}.')
-        repeats = {}
-    for pid, entry in repeats.items():
-        if not _ID.fullmatch(str(pid)):
-            out.append(f"Repeat likelihoods: {pid!r} is not a MITOS procedure id.")
-        elif not (isinstance(entry, dict) and number(entry.get("repeat"))):
-            out.append(f"Repeat likelihoods: {pid} is written {json.dumps(entry)}; write it "
-                       f'as "{pid}": {{"repeat": 0.05}}, with a number from 0 to 1.')
+    if bg.get("rate_per_year", 0) > 0 and sum(bg["services"].values()) <= 0:
+        out.append("Background use has a rate but no service to draw from: list a service "
+                   "with a weight above 0.")
     out += _out_of_range(cfg)
     if sum(cfg["population"]["age_groups"].values()) <= 0:
         out.append("Every age group has a share of zero, so there are no citizens.")
@@ -855,28 +900,21 @@ def _out_of_range(cfg: dict) -> list:
                "Behaviour 'evidence_validity_days'")
     for d in b.get("retry_delay_days", []):
         within(d, 0, LIMITS["delay_days"], "A retry delay in days")
+    # the entries have the right form here: check() runs format_problems() first
     bg = cfg["background"]
     if "rate_per_year" in bg:
         within(bg["rate_per_year"], 0, LIMITS["background_rate"],
                "The background rate per year")
     else:
-        usable, before = True, len(out)
         for pid, entry in bg["services"].items():
-            if not (isinstance(entry, dict) and number(entry.get("per_year"))):
-                usable = False
-                continue
             within(entry["per_year"], 0, LIMITS["background_rate"],
                    f"The background rate of {pid}")
-            by_age = entry.get("by_age", {})
-            for group, rate in (by_age.items() if isinstance(by_age, dict) else []):
+            for group, rate in entry.get("by_age", {}).items():
                 within(rate, 0, LIMITS["background_rate"],
                        f"The background rate of {pid} for {group}")
-                usable = usable and number(rate)
-            usable = usable and isinstance(by_age, dict)
-        if usable and len(out) == before:
-            for age in cfg["population"]["age_groups"]:
-                within(background_rates(bg, age)[0], 0, LIMITS["background_rate"],
-                       f"The background rate per year of age group {age}, in all,")
+        for age in cfg["population"]["age_groups"]:
+            within(background_rates(bg, age)[0], 0, LIMITS["background_rate"],
+                   f"The background rate per year of age group {age}, in all,")
     for scen in cfg["scenarios"]:
         name = f"Scenario '{scen.get('label', scen.get('id'))}'"
         for group, rate in scen["rate_per_year"].items():
@@ -886,10 +924,8 @@ def _out_of_range(cfg: dict) -> list:
                 within(item["p"], 0, 1, f"{name}: the chance of {item['id']}")
             for d in item.get("delay_days", []):
                 within(d, 0, LIMITS["delay_days"], f"{name}: a delay of {item['id']}")
-    repeats = cfg.get("repeats", {})
-    for pid, entry in (repeats.items() if isinstance(repeats, dict) else []):
-        if isinstance(entry, dict) and number(entry.get("repeat")):
-            within(entry["repeat"], 0, 1, f"The repeat likelihood of {pid}")
+    for pid, entry in cfg.get("repeats", {}).items():
+        within(entry["repeat"], 0, 1, f"The repeat likelihood of {pid}")
     return out
 
 

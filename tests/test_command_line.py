@@ -425,3 +425,15 @@ def test_a_method_given_no_instance_returns_no_journey(method):
     journeys, partition = (out[2], out[3]) if method == "discover" else (out[1], out[2])
     for found in (journeys, partition):
         assert found.empty and {"case_id", "journey_id"} <= set(found.columns)
+
+
+def test_the_background_calibration_runs_and_explains_itself():
+    sys.path.insert(0, os.path.join(ROOT, "docs"))
+    import calibrate_background as cb
+    with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    out = cb.measure(cfg, range(1, 2), 300)
+    assert set(out) == set(cb.ISSUED_2022)
+    for r in out.values():
+        assert 0 < r["q"] <= 1 and r["per_year"] > 0 and r["log"] > 0
+    assert "completed digital" in cb.__doc__ or "completed" in cb.__doc__
