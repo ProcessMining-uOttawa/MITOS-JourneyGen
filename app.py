@@ -416,7 +416,7 @@ def view_start() -> None:
                "change anything to begin.")
     steps = [
         ("1. Generate a log", "Press one button. With the settings as they are it takes a few "
-         "seconds and gives about 78,000 events.", "Generate", "Go to Generate"),
+         "seconds and gives about 120,000 events.", "Generate", "Go to Generate"),
         ("2. Look at it", "See how many episodes each life event produced, how long they last, "
          "and one citizen's services on a time line.", "Inspect", "Go to Inspect"),
         ("3. Score a method", "Upload the journeys your own method found, or run one of the "
@@ -1240,8 +1240,11 @@ def view_inspect() -> None:
         ink = "white" if dark() else "black"
         # lane i is centred on i; the axis shows the lanes' names at those numbers
         where = alt.Scale(domain=[len(lanes) - 0.5, -0.5], nice=False, zero=False)
+        # The same axis on every layer: Vega-Lite merges the layers' axes, and
+        # merged with the default axis of another layer this one lost the
+        # names of some lanes. labelOverlap: never drop a lane's name.
         named = alt.Axis(values=list(range(len(lanes))), labelLimit=330, grid=False,
-                         ticks=False, domain=False, title=None,
+                         ticks=False, domain=False, title=None, labelOverlap=False,
                          labelExpr=json.dumps(lanes) + "[datum.value]")
         base = alt.Chart(rows).encode(
             color=alt.Color("belongs to:N", legend=None),
@@ -1262,11 +1265,12 @@ def view_inspect() -> None:
             base.mark_rect().encode(x=alt.X("start:T", title=None), x2="end:T",
                                     y=alt.Y("top:Q", scale=where, axis=named), y2="bottom:Q",
                                     stroke=outline, strokeWidth=alt.value(2)),
-            base.mark_rule(strokeWidth=3).encode(x="start:T", y=alt.Y("top:Q", scale=where),
+            base.mark_rule(strokeWidth=3).encode(x="start:T", y=alt.Y("top:Q", scale=where,
+                                                                      axis=named),
                                                  y2="bottom:Q"),
             alt.Chart(events).mark_point(shape="diamond", size=110, filled=True, color=ink,
                                          opacity=0.9).encode(
-                x="when:T", y=alt.Y("at:Q", scale=where),
+                x="when:T", y=alt.Y("at:Q", scale=where, axis=named),
                 tooltip=[alt.Tooltip("what", title="life event"),
                          alt.Tooltip("when:T", title="date", format=second)]),
         ).properties(height=len(lanes) * min(max(30, 12 * lines + 8), 110))

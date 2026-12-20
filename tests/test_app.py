@@ -625,3 +625,18 @@ def test_a_project_with_a_malformed_background_is_refused_without_breaking_the_a
     assert any("by_age" in e.value for e in at.error)
     assert at.session_state["cfg"] == before                       # the project in use stays
     go(at, "Population")
+
+
+def test_every_row_of_the_timeline_by_episode_is_named():
+    """Vega-Lite merges the y axes of a layered chart: the lane axis must be the
+    same on every layer, or the merge drops the names of some lanes."""
+    at, _ = default_citizen_timeline()
+    specs = [json.loads(c.proto.spec) for c in at.get("vega_lite_chart")]
+    timeline = next(s for s in specs if "layer" in s
+                    and any("y2" in layer.get("encoding", {}) for layer in s["layer"]))
+    axes = [layer["encoding"]["y"].get("axis") for layer in timeline["layer"]
+            if "y" in layer.get("encoding", {})]
+    assert len(axes) >= 3 and all(a == axes[0] for a in axes), axes
+    assert axes[0]["labelOverlap"] is False
+    names = json.loads(axes[0]["labelExpr"].split("[datum.value]")[0])
+    assert axes[0]["values"] == list(range(len(names)))

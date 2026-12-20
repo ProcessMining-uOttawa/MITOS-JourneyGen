@@ -28,21 +28,21 @@ citizen reused a certificate they already held.
 
 ## Scores on the default dataset
 
-2,000 citizens, seed 1, catalogue of 2026-11-16: 10,688 service instances, 948
+2,000 citizens, seed 1, catalogue of 2026-12-19: 14,839 service instances, 885
 episodes. Overlapping variants where a method has one.
 
 | Method | Precision | Recall | F1 | Episodes whole | Journeys clean | Shared found | Shared precision | Time |
 |---|---|---|---|---|---|---|---|---|
-| Fixed gap, 7 days | 83% | 41% | 55% | 52% | 89% | 0% | – | under 1 s |
-| Fixed gap, 30 days | 73% | 73% | 73% | 76% | 72% | 0% | – | under 1 s |
-| Fixed gap, 90 days | 55% | 92% | 69% | 91% | 50% | 0% | – | under 1 s |
-| Pair mixture | 82% | 93% | 87% | 82% | 78% | 12% | 1% | 7 s |
-| Hawkes process | 93% | 87% | 90% | 83% | 92% | 0% | 0% | 1 s |
-| Latent life events | 92% | 79% | 85% | 78% | 87% | 4% | 1% | 8 s per start |
-| Register only | 94% | 29% | 44% | 39% | 96% | 50% | 3% | under 1 s |
-| Pair mixture + register | 81% | 97% | 88% | 89% | 74% | 77% | 3% | 7 s |
-| Hawkes process + register | 91% | 92% | 91% | 89% | 86% | 77% | 5% | 1 s |
-| Latent life events + register | 90% | 83% | 86% | 82% | 82% | 73% | 5% | 8 s per start |
+| Fixed gap, 7 days | 72% | 43% | 54% | 51% | 81% | 0% | – | under 1 s |
+| Fixed gap, 30 days | 58% | 77% | 66% | 75% | 55% | 0% | – | under 1 s |
+| Fixed gap, 90 days | 33% | 96% | 49% | 93% | 33% | 0% | – | under 1 s |
+| Pair mixture | 84% | 94% | 89% | 80% | 79% | 0% | 0% | 7 s |
+| Hawkes process | 91% | 88% | 89% | 81% | 91% | 14% | 4% | 1 s |
+| Latent life events | 86% | 84% | 85% | 76% | 80% | 14% | 1% | 8 s per start |
+| Register only | 93% | 31% | 46% | 39% | 96% | 45% | 2% | under 1 s |
+| Pair mixture + register | 83% | 97% | 89% | 85% | 74% | 55% | 2% | 7 s |
+| Hawkes process + register | 89% | 93% | 91% | 89% | 85% | 82% | 4% | 1 s |
+| Latent life events + register | 85% | 87% | 86% | 81% | 75% | 68% | 3% | 8 s per start |
 
 How to read the columns:
 
@@ -61,12 +61,12 @@ How to read the columns:
   among the journeys that hold at least one instance of an episode. A journey
   made only of background instances is not counted, in either direction.
 - **Shared found**: of the truly shared instances, those placed in two or more
-  journeys. This dataset has only 26 of them, so that column moves a lot by
+  journeys. This dataset has only 22 of them, so that column moves a lot by
   chance; on a log with 779 of them, Hawkes + register found 73%.
 - **Shared precision**: of the instances a method placed in two or more
   journeys, those that are truly shared. A dash where a method puts no
   instance in two journeys. The register finds shared instances by adding
-  evidence to many journeys: on this dataset 3 to 5 in 100 of the instances
+  evidence to many journeys: on this dataset 2 to 4 in 100 of the instances
   it places in two journeys are truly shared.
 
 Two cautions. The numbers are for one generated log, and the generator's
@@ -173,11 +173,12 @@ how many per event, and when. This is the only output that states the bundles
 themselves, which is the original question.
 
 **Good at.** Naming bundles. On a 10,000-citizen log its 12 kinds included one
-for seven of the eight true scenarios, with 94% of journeys in the right kind.
+for seven of the eight true scenarios, with 82% of journeys in the right kind.
 
-**Bad at.** Small scenarios: on that log, starting university (175
-episodes, the fewest) gets no kind of its own and shares its kinds with other
-life events; whether it does varies from one log to the next.
+**Bad at.** Telling apart life events that bring similar services: on that
+log, the birth of a child (389 episodes) gets no kind of its own and shares
+one with losing a job and starting university; which scenario misses out
+varies from one log to the next.
 Loosely tied bundles, where the first instance predicts the rest poorly. It is
 the slowest, and the number of kinds must be chosen: 8, 12 and 16 give nearly
 the same journeys but different kinds. One of the kinds asked for is always
@@ -219,8 +220,8 @@ to the journey. The A stays in its own journey as well.
 **Why it matters.** This is the one thing no log-only method can do. When a
 citizen reuses a certificate, the second episode contains no request for it:
 there is no event to learn from, only an absence. The register turns that
-absence into a link. It lifts shared instances found from at most 12% to
-between 73% and 77% on the default dataset, which has only 26 of them, and to 73% for
+absence into a link. It lifts shared instances found from at most 14% to
+between 55% and 82% on the default dataset, which has only 22 of them, and to 73% for
 Hawkes on a log with 779. It also flags many instances that are not shared:
 "shared found" counts the shared instances it finds, not how many of those it
 flags are right.

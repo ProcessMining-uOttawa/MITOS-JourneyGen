@@ -1,6 +1,6 @@
 {
  "generator": "MITOS-JourneyGen generate.py",
- "version": "1.1.0",
+ "version": "1.2.0",
  "arguments": {
   "citizens": 2000,
   "seed": 1,
@@ -17,75 +17,75 @@
  "catalogue": {
   "source": "MITOS, National Register of Administrative Procedures (https://mitos.gov.gr), via https://api.digigov.grnet.gr/v1/",
   "licence": "CC BY-SA 4.0",
-  "retrieved": "2026-11-16"
+  "retrieved": "2026-12-19"
  },
- "citizens": 1757,
- "instances": 10688,
- "events": 77766,
+ "citizens": 1902,
+ "instances": 14839,
+ "events": 121367,
  "services": 55,
- "episodes": 948,
+ "episodes": 885,
  "episodes_by_scenario": {
-  "death_of_relative": 154,
-  "birth_of_child": 70,
-  "marriage": 70,
-  "retirement": 71,
-  "job_loss": 139,
-  "moving_home": 134,
-  "starting_university": 44,
-  "passport": 266
+  "death_of_relative": 136,
+  "birth_of_child": 81,
+  "marriage": 52,
+  "retirement": 57,
+  "job_loss": 131,
+  "moving_home": 120,
+  "starting_university": 48,
+  "passport": 260
  },
  "life_events": {
   "death_of_relative": {
-   "triggers": 154,
-   "episodes": 154,
+   "triggers": 136,
+   "episodes": 136,
    "not requested again": 0
   },
   "birth_of_child": {
-   "triggers": 70,
-   "episodes": 70,
+   "triggers": 81,
+   "episodes": 81,
    "not requested again": 0
   },
   "marriage": {
-   "triggers": 70,
-   "episodes": 70,
+   "triggers": 52,
+   "episodes": 52,
    "not requested again": 0
   },
   "retirement": {
-   "triggers": 76,
-   "episodes": 71,
-   "not requested again": 5
+   "triggers": 58,
+   "episodes": 57,
+   "not requested again": 1
   },
   "job_loss": {
-   "triggers": 144,
-   "episodes": 139,
+   "triggers": 135,
+   "episodes": 131,
    "not requested again": 0
   },
   "moving_home": {
-   "triggers": 144,
-   "episodes": 134,
+   "triggers": 130,
+   "episodes": 120,
    "not requested again": 0
   },
   "starting_university": {
-   "triggers": 46,
-   "episodes": 44,
-   "not requested again": 2
+   "triggers": 52,
+   "episodes": 48,
+   "not requested again": 4
   },
   "passport": {
-   "triggers": 266,
-   "episodes": 266,
+   "triggers": 260,
+   "episodes": 260,
    "not requested again": 0
   }
  },
  "instances_by_origin": {
-  "scenario": 4788,
-  "background": 5900
+  "scenario": 4373,
+  "background": 10466
  },
  "outcomes": {
-  "completed": 9560,
-  "unsuccessful": 657,
-  "abandoned": 471
+  "completed": 13090,
+  "unsuccessful": 1131,
+  "abandoned": 618
  },
  "instances_shared_between_episodes": 7,
- "background_instances_reused_by_an_episode": 19,
+ "background_instances_reused_by_an_episode": 15,
  "labels_left_in_greek": 0
 }
