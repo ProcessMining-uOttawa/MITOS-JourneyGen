@@ -420,7 +420,7 @@ def view_start() -> None:
         ("4. See what to integrate", "Which services are used together and in what order, "
          "with a log you can open in PM4Py-UCM.", "Bundles to integrate", "Go to Bundles"),
     ]
-    for col, (head, text, view, label) in zip(st.columns(4), steps):
+    for col, (head, text, view, label) in zip(st.columns(len(steps)), steps, strict=True):
         with col.container(border=True):
             st.markdown(f"**{ICONS[view]} {head}**")
             st.write(text)
@@ -560,7 +560,7 @@ def view_scenarios() -> None:
                "does not concern. For orientation: Greece has roughly 11 deaths and 7 births per "
                "1,000 inhabitants a year, but one death concerns several relatives.")
     cols = st.columns(len(cfg["population"]["age_groups"]))
-    for col, age in zip(cols, cfg["population"]["age_groups"]):
+    for col, age in zip(cols, cfg["population"]["age_groups"], strict=True):
         rate = col.number_input(age, 0.0, 5.0, float(scen["rate_per_year"].get(age, 0.0)),
                                 0.01, format="%.3f", key=f"rate:{at}:{age}:{ss.version}")
         if rate > 0:
@@ -1058,7 +1058,7 @@ def view_inspect() -> None:
         ink = "white" if dark() else "black"
         base = alt.Chart(box).encode(y=alt.Y("scenario:N", sort=alt.SortField("median"),
                                              title=None))
-        tip = [alt.Tooltip("scenario", title="life event"),
+        tip: list = [alt.Tooltip("scenario", title="life event"),
                alt.Tooltip("n", title="episodes"), alt.Tooltip("low", title="shortest shown"),
                alt.Tooltip("q1", title="a quarter are shorter than"), "median",
                alt.Tooltip("q3", title="a quarter are longer than"),
@@ -1096,7 +1096,7 @@ def view_inspect() -> None:
     mine["start"], mine["end"] = pd.to_datetime(mine.start), pd.to_datetime(mine.end)
     # an instance of a few minutes is narrower than a pixel on a scale of months
     width = max((mine.end.max() - mine.start.min()) / 150, pd.Timedelta(hours=6))
-    scen_of = dict(zip(eps.episode_id, eps.scenario))
+    scen_of = dict(zip(eps.episode_id, eps.scenario, strict=True))
     mine["belongs to"] = [f"{e}: {scen_of.get(e, '')}" if e else "background"
                           for e in mine.episode_id]
     mine["also in"] = mine.shared_with
@@ -1395,7 +1395,9 @@ def view_score() -> None:
               "Episodes whole": "whole", "Journeys clean": "clean",
               "Shared found": "shared found", "Shared precision": "shared precision"}
     c1, _ = st.columns([1, 3])
-    table_ = table_.sort_values(orders[c1.selectbox("Sort by", list(orders))], ascending=False)
+    # a select box with options always returns one; the first is its default
+    order = c1.selectbox("Sort by", list(orders)) or "F1"
+    table_ = table_.sort_values(orders[order], ascending=False)
     score_table(table_)
     st.caption("Colours: the bar runs from red (below 40%) through amber to "
                "green (85% and above). A star marks the best value of a column. Methods are "
@@ -1651,7 +1653,7 @@ def view_bundles() -> None:
             "Effort, highest first": (["effort_level", "score"], [False, False]),
             "Kind of journey": (["kind", "score"], [True, False]),
         }
-        by, ascending = orders[c2.selectbox("Sort by", list(orders))]
+        by, ascending = orders[c2.selectbox("Sort by", list(orders)) or next(iter(orders))]
         view = opp[opp.recommendation.isin(pick or [])].sort_values(by, ascending=ascending)
         hover_table(view.head(150), {"score": "score", **shown_cols},
                     {"score": 6, "recommendation": 14, "kind": 10, "what": 24, "journeys": 6,
@@ -2048,4 +2050,5 @@ def view_catalogue() -> None:
 
 {"Start": view_start, "Scenarios": view_scenarios, "Population": view_population,
  "Generate": view_generate, "Bundles to integrate": view_bundles,
- "Inspect": view_inspect, "Score a method": view_score, "Catalogue": view_catalogue}[view]()
+ "Inspect": view_inspect, "Score a method": view_score,
+ "Catalogue": view_catalogue}[view or "Start"]()

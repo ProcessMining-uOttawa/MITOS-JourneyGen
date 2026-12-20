@@ -57,7 +57,7 @@ def test_a_fixed_gap_starts_a_new_journey_after_a_quiet_spell():
         "start": [t, t + pd.Timedelta(days=3), t + pd.Timedelta(days=40), t],
         "end": [t + pd.Timedelta(hours=1), t + pd.Timedelta(days=3, hours=1),
                 t + pd.Timedelta(days=40, hours=1), t + pd.Timedelta(hours=1)]})
-    j = dict(zip(*score.fixed_gap(inst, 30).T.to_numpy()))
+    j = dict(zip(*score.fixed_gap(inst, 30).T.to_numpy(), strict=True))
     assert j["a"] == j["b"] != j["c"]             # 3 days apart, then 37 days
     assert j["d"] not in (j["a"], j["c"])         # another citizen, another journey
 

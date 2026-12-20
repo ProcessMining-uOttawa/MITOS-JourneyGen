@@ -135,9 +135,9 @@ def fit(inst: pd.DataFrame, min_pairs: int = 15, min_triggered: float = 5.0,
     order = np.lexsort((p, child))
     # with no candidate pair at all, nothing has a parent
     last = np.r_[child[order][1:] != child[order][:-1], True][:len(order)]
-    best_child, best_parent, best_p = child[order][last], parent[order][last], p[order][last]
+    best_child, best_parent = child[order][last], parent[order][last]
     linked = p0[best_child] < 0.5
-    edges = list(zip(best_parent[linked], best_child[linked]))
+    edges = list(zip(best_parent[linked], best_child[linked], strict=True))
     partition = pd.DataFrame({"case_id": inst.case_id,
                               "journey_id": components(len(inst), edges),
                               "p_spontaneous": p0.round(3)})
@@ -149,21 +149,21 @@ def fit(inst: pd.DataFrame, min_pairs: int = 15, min_triggered: float = 5.0,
     also = (p >= also_parent) & (p0[child] < 0.5)
     kids: dict = {}
     has_parent = np.zeros(len(inst), dtype=bool)
-    for a, b in set(edges) | set(zip(parent[also], child[also])):
+    for a, b in set(edges) | set(zip(parent[also], child[also], strict=True)):
         kids.setdefault(a, []).append(b)
         has_parent[b] = True
-    rows = []
+    members = []                    # (instance, the root of its journey)
     for root in np.flatnonzero(~has_parent):
-        seen, stack = {root}, [root]
+        reached, stack = {root}, [root]
         while stack:
             for b in kids.get(stack.pop(), ()):
-                if b not in seen:
-                    seen.add(b)
+                if b not in reached:
+                    reached.add(b)
                     stack.append(b)
-        rows += [(x, root) for x in seen]
+        members += [(x, root) for x in reached]
     cases = inst.case_id.to_numpy()
-    journeys = pd.DataFrame({"case_id": cases[[x for x, _ in rows]],
-                             "journey_id": [r for _, r in rows]})
+    journeys = pd.DataFrame({"case_id": cases[[x for x, _ in members]],
+                             "journey_id": [r for _, r in members]})
 
     names = inst.drop_duplicates("service_id").set_index("service_id").service
     trig = np.bincount(pair, p, minlength=S * S)
