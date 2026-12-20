@@ -32,13 +32,13 @@ def catalogue_of(date: str, tmp_path) -> g.Catalogue:
     current = g.Catalogue(os.path.join(ROOT, "catalogue.json.gz"), translations)
     if current.meta["retrieved"] == date:
         return current
+    why = (f"the catalogue of {date} is not here: fetch the tag catalogue-{date} "
+           "(git fetch --tags)")
     git = shutil.which("git")
     kept = subprocess.run(  # nosec B603 - a fixed command on a tag name of digits
-        [git or "git", "show", f"catalogue-{date}:catalogue.json.gz"], cwd=ROOT,
+        [git, "show", f"catalogue-{date}:catalogue.json.gz"], cwd=ROOT,
         capture_output=True, check=False) if git else None
     if kept is None or kept.returncode:
-        why = (f"the catalogue of {date} is not here: fetch the tag catalogue-{date} "
-               "(git fetch --tags)")
         if os.environ.get("CI"):
             pytest.fail(why)
         pytest.skip(why)

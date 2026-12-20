@@ -94,7 +94,8 @@ jobs:
       - name: Install
         # pinned, so that a new release of a checker cannot fail a build
         # that nothing else changed; raise the versions deliberately
-        run: python -m pip install -r requirements.txt ruff==0.17.7 mypy==2.5.0
+        # (pytest too: mypy reads its types in the tests)
+        run: python -m pip install -r requirements.txt pytest ruff==0.17.7 mypy==2.5.0
 
       - name: Ruff
         # pyproject.toml selects errors only, not style
