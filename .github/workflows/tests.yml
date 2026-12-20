@@ -17,7 +17,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  # the calling workflow in the name: the checks of a release, run from main
+  # by hand, and a push to main must not cancel each other
+  group: tests-${{ github.workflow }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,8 +56,12 @@ jobs:
         run: python generate.py --citizens 200 --seed 1 --format both --gzip --out smoke_out
 
       - name: Tests, with coverage
-        # .coveragerc says what is measured; below 85% the job fails
-        run: python -m pytest tests -q -rs --cov --cov-report=term --cov-fail-under=85
+        # .coveragerc says what is measured; below 85% the job fails. Before a
+        # release (a ref is given), a test marked as an expected failure must
+        # pass instead: out/ in particular must be reproduced.
+        env:
+          STRICT: ${{ inputs.ref && '--runxfail' || '' }}
+        run: python -m pytest tests -q -rs --cov --cov-report=term --cov-fail-under=85 $STRICT
 
   security:
     name: Security scan (bandit)

@@ -158,6 +158,10 @@ versions, so an advisory can concern the project without any change to it.
 **Before a release.** Publishing a release runs `release.yml`, which first
 runs every job above and the dependency audit on the tag, and moves the
 `release` branch, which the hosted app follows, only if all of them pass.
+There, a test marked as an expected failure must pass instead
+(`--runxfail`): a release needs `out/` reproduced. The workflow gates the
+deployment, not the publication, which GitHub does first: publish a release
+only once the checks of its commit on `main` have passed.
 
 The mutation check is not in CI (about half an hour); run it before a
 release, or after changing a test.

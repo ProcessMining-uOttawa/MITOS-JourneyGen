@@ -229,13 +229,14 @@ def main() -> None:
     inst = instances(os.path.join(args.folder, "events.csv"))
     if args.restarts < 1:
         ap.error("--restarts must be at least 1")
-    results = []
-    for seed in range(args.restarts):
+    best = fit(inst, kinds=args.kinds, seed=0, verbose=args.verbose)
+    print(f"start 0: log-likelihood {best[3]:.0f}")
+    for seed in range(1, args.restarts):
         result = fit(inst, kinds=args.kinds, seed=seed, verbose=args.verbose)
         print(f"start {seed}: log-likelihood {result[3]:.0f}")
-        results.append(result)
-    # the best start; of equal ones, the first
-    kinds_table, journeys, partition, _ = max(results, key=lambda r: r[3])
+        if result[3] > best[3]:     # of equal starts, the first; only the best is kept
+            best = result
+    kinds_table, journeys, partition, _ = best
     kinds_table.to_csv(os.path.join(args.folder, "latent_kinds.csv"), index=False)
     journeys.to_csv(os.path.join(args.folder, "journeys_latent.csv"), index=False)
     partition.to_csv(os.path.join(args.folder, "journeys_latent_partition.csv"), index=False)
