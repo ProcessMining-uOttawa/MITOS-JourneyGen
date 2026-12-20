@@ -6,6 +6,7 @@ made with is then taken from its ``catalogue-<date>`` tag, so these tests keep
 running. In CI (the variable CI set) a missing tag is a failure, not a skip:
 fetch the tags."""
 import gzip
+import hashlib
 import json
 import os
 import shutil
@@ -16,6 +17,13 @@ import pytest
 import generate as g
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def digest(data: bytes) -> str:
+    """Compared instead of the bytes themselves: where the variable CI is set,
+    pytest does not shorten a failed comparison, and a diff of two logs of
+    several megabytes takes longer than the job may run."""
+    return hashlib.sha256(data).hexdigest()
 
 
 def catalogue_of(date: str, tmp_path) -> g.Catalogue:
@@ -59,14 +67,14 @@ def test_out_is_reproduced_by_seed_1(tmp_path):
     for name in ("events.csv", "truth_instances.csv", "truth_episodes.csv", "services.csv"):
         with open(os.path.join(ROOT, "out", name), "rb") as f:
             kept = f.read()
-        assert (tmp_path / name).read_bytes() == kept, name
+        assert digest((tmp_path / name).read_bytes()) == digest(kept), name
     # The XES is compared as XML: the same text can be deflated to different
     # bytes by different builds of zlib.
     if zipped:
         with gzip.open(os.path.join(ROOT, "out", "events.xes.gz"), "rb") as f:
             kept = f.read()
         with gzip.open(tmp_path / "events.xes.gz", "rb") as f:
-            assert f.read() == kept, "events.xes.gz"
+            assert digest(f.read()) == digest(kept), "events.xes.gz"
 
 
 def test_the_bundled_xes_holds_the_events_of_the_bundled_csv():
@@ -92,7 +100,6 @@ LOG_1_1_0 = {
 
 
 def test_a_configuration_without_repeat_likelihoods_gives_the_log_it_gave_before(tmp_path):
-    import hashlib
     cat = catalogue_of("2026-11-16", tmp_path)
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
@@ -100,5 +107,5 @@ def test_a_configuration_without_repeat_likelihoods_gives_the_log_it_gave_before
     run = g.Generator(cat, cfg, 1, 1.0)
     run.run(2000)
     run.write(str(tmp_path), "en", {"seed": 1})
-    for name, digest in LOG_1_1_0.items():
-        assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == digest, name
+    for name, expected in LOG_1_1_0.items():
+        assert digest((tmp_path / name).read_bytes()) == expected, name
