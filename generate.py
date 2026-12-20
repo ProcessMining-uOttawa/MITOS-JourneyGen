@@ -907,7 +907,7 @@ def review(cat: Catalogue, cfg: dict, n_citizens: int | None = None,
     def say(where, level, text):
         out.append({"where": where, "level": level, "text": text})
 
-    pop, b, bg = cfg["population"], cfg["behaviour"], cfg["background"]
+    pop, b = cfg["population"], cfg["behaviour"]
     years = cfg["window"]["years"]
     total = sum(pop["age_groups"].values()) or 1.0
     share = {a: v / total for a, v in pop["age_groups"].items()}
