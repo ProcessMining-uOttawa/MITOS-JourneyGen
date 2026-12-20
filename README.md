@@ -860,7 +860,7 @@ timestamps.
 The model for *Getting a passport*, in BPMN notation, with the organisations as
 coloured boxes: MyPhoto and the solemn declaration (Digital Governance) before the
 issuance (Citizen Protection), and a birth certificate (Interior) only when
-none is valid. Both pictures are from PM4Py-UCM 0.10.0rc6. The app of that
+none is valid. Both pictures are from PM4Py-UCM 0.10.1. The app of that
 version divides each kind into smaller maps; this one is the kind as a single
 map, as the Python call above gives it.
 
