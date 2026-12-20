@@ -117,6 +117,11 @@ MUTANTS = [
      "rate = entry[\"per_year\"]", "a background rate set by age group is ignored"),
     ("generate.py", "    return sum(rates.values()), rates", "    return sum(rates.values()), "
      "dict.fromkeys(rates, 1)", "every background service is picked equally often"),
+    ("ocel_export.py", 'memberships = [(eid, "reused_in") for eid in row["shared_with"].split(";") if eid]',
+     "memberships = []", "the evaluation OCEL loses the reuse of a request by another episode"),
+    ("ocel_export.py", "            if ground_truth:\n                add_ground_truth(",
+     "            if True:\n                add_ground_truth(",
+     "the portal OCEL, given to a method, carries the ground truth"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

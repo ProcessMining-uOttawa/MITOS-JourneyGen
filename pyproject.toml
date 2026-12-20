@@ -13,7 +13,7 @@ select = ["F", "E9", "B"]
 
 [tool.mypy]
 python_version = "3.11"
-files = ["generate.py", "build_catalogue.py", "catalogue_changes.py", "bundles.py",
+files = ["generate.py", "build_catalogue.py", "catalogue_changes.py", "bundles.py", "ocel_export.py",
          "diagram.py", "charts.py", "app.py", "prototype", "tests"]
 ignore_missing_imports = true
 # functions without annotations are not checked; no need to say so for each

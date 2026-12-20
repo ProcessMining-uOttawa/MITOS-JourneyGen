@@ -651,14 +651,14 @@ class Generator:
     # -- output -------------------------------------------------------------------
     def write(self, out: str, lang: str, args: dict, fmt: str = "csv",
               compress: bool = False, progress=None) -> dict:
-        """Write the log (``fmt``: csv, xes or both), the ground truth and the
+        """Write the log (``fmt``: csv, xes, both or csv-ocel), the ground truth and the
         manifest. ``progress(fraction)`` follows the writing of the log."""
         os.makedirs(out, exist_ok=True)
         cat, stamp = self.cat, lambda t: t.isoformat(sep=" ", timespec="seconds")
         both = lang == "both"
         name = (lambda el: el or "") if lang == "el" else cat.en
-        want_csv = fmt in ("csv", "both")
-        share = 0.5 if fmt == "both" else 1.0   # of the progress bar, for the CSV
+        want_csv = fmt in ("csv", "both", "csv-ocel")
+        share = {"both": 0.5, "csv-ocel": 1 / 3}.get(fmt, 1.0)  # CSV share of writing
         report = (lambda x: progress(x * share)) if progress and want_csv else None
         every = max(1, len(self.instances) // 50)
         rows = []
@@ -765,6 +765,18 @@ class Generator:
                 1 for i in self.instances if i["shared"] and not i["episode"]),
             "labels_left_in_greek": len(cat.untranslated),
         }
+        if fmt == "csv-ocel":
+            from ocel_export import write_ocel
+            def ocel_progress(part):
+                if progress is None:
+                    return None
+                return lambda n: progress((part + n / max(1, self.n_events)) / 3)
+
+            log_files.append(write_ocel(out, progress=ocel_progress(1)).name)
+            manifest["ground_truth_ocel"] = write_ocel(out, ground_truth=True,
+                                                      progress=ocel_progress(2)).name
+            if progress:
+                progress(1.0)
         with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(manifest, f, ensure_ascii=False, indent=1)
         return manifest
@@ -1097,7 +1109,9 @@ def estimate(cat: Catalogue, cfg: dict, n_citizens: int, rate_scale: float = 1.0
             # simulating is about half of a run; sorting and writing are the rest
             "seconds": took * scale * 2.2,
             "csv_mb": events * 240 / 1e6, "xes_mb": events * 375 / 1e6,
-            "xes_gz_mb": events * 28 / 1e6}
+            "xes_gz_mb": events * 28 / 1e6,
+            # the portal and the ground-truth OCEL 2.0 files, about 430 bytes an event each
+            "ocel_mb": events * 2 * 430 / 1e6}
 
 
 def describe(cat: Catalogue, cfg: dict) -> None:
@@ -1158,8 +1172,8 @@ def main() -> None:
     ap.add_argument("--lang", choices=("en", "el", "both"), default="en",
                     help="labels in English (Greek where MITOS has no English), "
                          "Greek, or English plus Greek columns")
-    ap.add_argument("--format", choices=("csv", "xes", "both"), default="csv",
-                    help="the log as CSV, as XES (start in start_timestamp), or both")
+    ap.add_argument("--format", choices=("csv", "xes", "both", "csv-ocel"), default="csv",
+                    help="CSV, XES, both, or CSV plus portal and ground-truth OCEL 2.0 JSON")
     ap.add_argument("--gzip", action="store_true", help="write the XES log gzipped")
     ap.add_argument("--rate-scale", type=float, default=1.0,
                     help="multiply every life-event rate, to make episodes of one "
