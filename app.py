@@ -962,8 +962,10 @@ def view_generate() -> None:
         todo.append((r, "This run"))
     warnings = [x for x in todo if x[0]["level"] == "warning"]
     if todo:
-        with st.expander(f"Before you generate: {len(warnings)} warnings and "
-                         f"{len(todo) - len(warnings)} notes on the values chosen",
+        notes = len(todo) - len(warnings)
+        with st.expander(f"Before you generate: {len(warnings)} "
+                         f"warning{'' if len(warnings) == 1 else 's'} and {notes} "
+                         f"note{'' if notes == 1 else 's'} on the values chosen",
                          expanded=bool(warnings)):
             st.caption("None of these stops a run. Warnings point at values that will "
                        "distort the log; notes are things to be aware of.")
