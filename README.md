@@ -47,7 +47,7 @@ not been used for a while it sleeps, and waking it takes about a minute.
 
 ## Quick start
 
-Python 3.10 or later. The generator uses the standard library only; the methods
+Python 3.11 or later (the app needs Streamlit 1.68, which needs it). The generator uses the standard library only; the methods
 in `prototype/` need `pip install -r prototype/requirements.txt`.
 
 ```bash
