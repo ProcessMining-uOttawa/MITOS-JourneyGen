@@ -51,7 +51,7 @@ def test_behaviour_and_background_extremes_are_caught():
     cfg = copy.deepcopy(BUNDLED)
     cfg["behaviour"].update(reuse_evidence_probability=0, abandon_probability=0.5,
                             evidence_probability=0, alternative_evidence_probability=0)
-    cfg["background"]["rate_per_year"] = 0
+    cfg["background"]["services"] = {}          # no background use
     said = texts(cfg, "behaviour")
     assert "No result is ever reused" in said and "abandoned" in said
     assert "No evidence is ever requested" in said
@@ -66,7 +66,7 @@ def test_a_small_population_is_noted_per_scenario():
 
 def test_check_stops_what_cannot_run():
     cfg = copy.deepcopy(BUNDLED)
-    cfg["background"]["services"] = {}
+    cfg["background"] = {"rate_per_year": 1.5, "services": {}}     # as up to release 1.1.0
     cfg["population"]["age_groups"] = {a: 0 for a in cfg["population"]["age_groups"]}
     problems = " ".join(g.check(CAT, cfg))
     assert "no service to draw from" in problems and "no citizens" in problems

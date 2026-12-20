@@ -96,7 +96,7 @@ def test_the_bundled_scenarios_are_within_the_limits():
     (lambda c: c["scenarios"][0]["rate_per_year"].update({"30-44": float("nan")}), "rate"),
     (lambda c: c["scenarios"][0]["procedures"][0].update(p=7), "chance"),
     (lambda c: c["scenarios"][0]["procedures"][0].update(delay_days=[0, 10 ** 6]), "delay"),
-    (lambda c: c["background"].update(rate_per_year=10 ** 6), "background"),
+    (lambda c: c["background"]["services"]["265882"].update(per_year=10 ** 6), "background"),
     (lambda c: c["behaviour"].update(max_attempts=10 ** 6), "max_attempts"),
     (lambda c: c["behaviour"].update(retry_probability="high"), "retry_probability"),
     (lambda c: c["behaviour"].update(evidence_depth=-1), "evidence_depth"),
@@ -107,3 +107,38 @@ def test_values_that_would_run_away_stop_a_run(change, words):
     change(cfg)
     problems = g.check(cat, cfg)
     assert any(words in p for p in problems), problems
+
+
+class _Answer:
+    """What urllib.request.urlopen returns, for the parts _get uses."""
+    def __init__(self, body: bytes, encoding: str | None = None):
+        self.body, self.headers = body, {"Content-Encoding": encoding} if encoding else {}
+
+    def read(self):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.mark.parametrize("compress,header", [(False, None), (True, "gzip"), (True, None)])
+def test_the_downloader_reads_plain_and_gzipped_answers(monkeypatch, compress, header):
+    # MITOS sent a gzipped answer to the refresh of December 2026, with or
+    # without saying so; the download must read it as it reads plain JSON.
+    import gzip
+    body = '{"data": [{"title": "Πιστοποιητικό"}], "next_page": null}'.encode("utf-8")
+    sent = gzip.compress(body) if compress else body
+    monkeypatch.setattr(build_catalogue.urllib.request, "urlopen",
+                        lambda req, timeout: _Answer(sent, header))
+    got = build_catalogue._get(build_catalogue.API + "services?page=1&limit=1")
+    assert got == {"data": [{"title": "Πιστοποιητικό"}], "next_page": None}
+
+
+def test_the_downloader_refuses_an_answer_it_cannot_read(monkeypatch):
+    monkeypatch.setattr(build_catalogue.urllib.request, "urlopen",
+                        lambda req, timeout: _Answer(b"\x1f\x8b not gzip"))
+    with pytest.raises(ValueError, match="MITOS"):
+        build_catalogue._get(build_catalogue.API + "services?page=1&limit=1")

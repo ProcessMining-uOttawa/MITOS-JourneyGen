@@ -54,6 +54,17 @@ def test_generate_describe_lists_scenarios_and_remarks(monkeypatch, capsys):
     assert "death_of_relative" in text and "needs" in text and "remarks" in text
 
 
+@pytest.mark.parametrize("mode", [[], ["--describe"]])
+def test_generate_and_describe_refuse_repeat_likelihoods_they_cannot_read(tmp_path, monkeypatch,
+                                                                          mode):
+    bad = tmp_path / "repeats.json"
+    bad.write_text('{"services": {"466053": 0.5}}', encoding="utf-8")
+    with pytest.raises(SystemExit) as stop:
+        run(monkeypatch, generate.main, "--repeats", bad, "--citizens", 10,
+            "--out", tmp_path / "o", *mode)
+    assert '"466053": {"repeat": 0.05}' in str(stop.value)
+
+
 def test_generate_refuses_a_scenario_it_cannot_run(tmp_path, monkeypatch):
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
@@ -378,7 +389,7 @@ def quiet_log(tmp_path_factory):
     out = tmp_path_factory.mktemp("quiet")
     with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
-    cfg["background"]["rate_per_year"] = 0
+    cfg["background"]["services"] = {}          # no background use
     for s in cfg["scenarios"]:
         s["rate_per_year"] = dict.fromkeys(cfg["population"]["age_groups"], 0)
     (out / "scenarios.json").write_text(json.dumps(cfg), encoding="utf-8")
@@ -414,3 +425,15 @@ def test_a_method_given_no_instance_returns_no_journey(method):
     journeys, partition = (out[2], out[3]) if method == "discover" else (out[1], out[2])
     for found in (journeys, partition):
         assert found.empty and {"case_id", "journey_id"} <= set(found.columns)
+
+
+def test_the_background_calibration_runs_and_explains_itself():
+    sys.path.insert(0, os.path.join(ROOT, "docs"))
+    import calibrate_background as cb
+    with open(os.path.join(ROOT, "scenarios.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    out = cb.measure(cfg, range(1, 2), 300)
+    assert set(out) == set(cb.ISSUED_2022)
+    for r in out.values():
+        assert 0 < r["q"] <= 1 and r["per_year"] > 0 and r["log"] > 0
+    assert "completed digital" in cb.__doc__ or "completed" in cb.__doc__

@@ -6,6 +6,9 @@ name: Release
 #
 # Nobody commits to `release` by hand. Besides this job, only the monthly
 # catalogue refresh writes to it, to carry a new catalogue to the deployed app.
+#
+# Before it moves, the tag passes every check of the Tests workflow (tests on
+# three platforms, bandit, ruff and mypy) and the dependency audit.
 
 on:
   release:
@@ -18,24 +21,36 @@ on:
 
 permissions:
   contents: write
+  issues: write     # needed by the audit workflow it calls
 
 concurrency:
   group: release-branch
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+  audit:
+    uses: ./.github/workflows/audit.yml
+    with:
+      ref: ${{ github.event.release.tag_name || inputs.tag }}
+
   deploy:
+    needs: [checks, audit]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 

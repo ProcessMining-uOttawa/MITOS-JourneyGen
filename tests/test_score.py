@@ -57,7 +57,7 @@ def test_a_fixed_gap_starts_a_new_journey_after_a_quiet_spell():
         "start": [t, t + pd.Timedelta(days=3), t + pd.Timedelta(days=40), t],
         "end": [t + pd.Timedelta(hours=1), t + pd.Timedelta(days=3, hours=1),
                 t + pd.Timedelta(days=40, hours=1), t + pd.Timedelta(hours=1)]})
-    j = dict(zip(*score.fixed_gap(inst, 30).T.to_numpy()))
+    j = dict(zip(*score.fixed_gap(inst, 30).T.to_numpy(), strict=True))
     assert j["a"] == j["b"] != j["c"]             # 3 days apart, then 37 days
     assert j["d"] not in (j["a"], j["c"])         # another citizen, another journey
 
@@ -97,3 +97,36 @@ def test_case_ids_may_be_numbers():
     assert s["F1"] == 1.0 and s["whole"] == 1.0 and s["shared found"] == 1.0
     once = pd.DataFrame({"case_id": [10, 20, 30], "journey_id": [1, 1, 2]})
     assert score.score(truth, once, {20})["shared found"] == 0.0
+
+
+def test_shared_precision_is_the_share_of_flagged_instances_that_are_shared():
+    # c truly serves two episodes. A method flags an instance by putting it in two journeys.
+    truth = members({"E1": "abc", "E2": "cd"}, "episode")
+    exact = score.score(truth, members({"J1": "abc", "J2": "cd"}, "journey_id"), {"c"})
+    assert exact["shared found"] == 1.0 and exact["shared precision"] == 1.0
+    # a is flagged too, wrongly: c is still found, but only one flag in two is right
+    loose = score.score(truth, members({"J1": "abc", "J2": "cda"}, "journey_id"), {"c"})
+    assert loose["shared found"] == 1.0 and loose["shared precision"] == 0.5
+    # only a is flagged: nothing found, nothing right
+    wrong = score.score(truth, members({"J1": "abc", "J2": "da"}, "journey_id"), {"c"})
+    assert wrong["shared found"] == 0.0 and wrong["shared precision"] == 0.0
+    # nothing flagged: there is no flag to be right or wrong about
+    assert pd.isna(score.score(truth, members({"J1": "abc", "J2": "d"}, "journey_id"),
+                               {"c"})["shared precision"])
+
+
+def test_a_background_request_reused_by_one_episode_is_a_shared_instance():
+    # S1 was requested for no life event; episode E1 later reused it. It belongs
+    # to one episode only, and it is shared all the same.
+    inst = pd.DataFrame({"case_id": ["S1", "S2", "S3"], "episode_id": ["", "E1", "E1"],
+                         "shared_with": ["E1", "", ""]})
+    truth, shared = score.truth_groups(inst)
+    assert shared == {"S1"}
+    assert sorted(truth[truth.episode == "E1"].case_id) == ["S1", "S2", "S3"]
+    # a method that keeps S1 on its own and also puts it with the episode finds it
+    twice = pd.DataFrame({"case_id": ["S1", "S1", "S2", "S3"],
+                          "journey_id": ["alone", "J", "J", "J"]})
+    s = score.score(truth, twice, shared)
+    assert s["shared found"] == 1.0 and s["shared precision"] == 1.0
+    once = pd.DataFrame({"case_id": ["S1", "S2", "S3"], "journey_id": ["J", "J", "J"]})
+    assert score.score(truth, once, shared)["shared found"] == 0.0

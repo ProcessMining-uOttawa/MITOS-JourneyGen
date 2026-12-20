@@ -141,7 +141,7 @@ def add_register(journeys: pd.DataFrame, log: Log, reg: Register):
     """Add to each journey the valid earlier evidence its instances lack.
     Returns the enlarged journeys and how many memberships were added."""
     groups: dict = {}
-    for case, jid in zip(journeys.case_id.astype(str), journeys.journey_id):
+    for case, jid in zip(journeys.case_id.astype(str), journeys.journey_id, strict=True):
         if case in log.row:
             groups.setdefault(jid, []).append(log.row[case])
     added = []

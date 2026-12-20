@@ -1,5 +1,5 @@
 # for app.py; generate.py itself needs nothing
-streamlit>=1.51
+streamlit>=1.68   # data_editor rows that can be deleted only; needs Python 3.11
 pandas
 altair
 numpy

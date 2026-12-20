@@ -27,13 +27,22 @@ _ID = re.compile(r"[0-9]{1,12}")
 
 
 def _get(url: str) -> dict:
-    """GET a JSON document from the MITOS API, and from nowhere else."""
+    """GET a JSON document from the MITOS API, and from nowhere else.
+
+    The answer may come gzipped, whether or not the server says so (it did,
+    to the refresh of December 2026): it is recognised by its first bytes."""
     if not url.startswith(API):
         raise ValueError(f"not a MITOS API address: {url!r}")
     req = urllib.request.Request(url, headers={"User-Agent": "MITOS-JourneyGen"})
     # The address is checked above: https, on the MITOS API host only.
     with urllib.request.urlopen(req, timeout=60) as r:  # nosec B310
-        return json.loads(r.read().decode("utf-8"))
+        body = r.read()
+    if body[:2] == b"\x1f\x8b":            # the two bytes every gzip stream begins with
+        try:
+            body = gzip.decompress(body)
+        except (OSError, EOFError) as exc:
+            raise ValueError(f"MITOS sent a damaged gzip answer for {url}") from exc
+    return json.loads(body.decode("utf-8"))
 
 
 def _procedure_id(value) -> str:
@@ -45,13 +54,34 @@ def _procedure_id(value) -> str:
 
 
 def _paged(endpoint: str, limit: int) -> list:
-    rows, page = [], 1
+    rows: list = []
+    page: int | None = 1
     while page:
         r = _get(f"{API}{endpoint}?page={page}&limit={limit}")
         rows += r["data"]
         page = r.get("next_page")
         time.sleep(0.2)
     return rows
+
+
+def _readable(path: str) -> bool:
+    """Whether the cache file ``path`` exists and holds JSON. One left empty
+    or cut short by an interrupted run of an older version is not."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            json.load(f)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _save(path: str, data) -> None:
+    """Write ``data`` as JSON to ``path`` all at once: a run stopped half-way
+    leaves the file as it was, never empty or cut short."""
+    part = path + ".part"
+    with open(part, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(part, path)
 
 
 def download(cache: str, progress=None) -> list:
@@ -73,22 +103,19 @@ def download(cache: str, progress=None) -> list:
     for name, endpoint, limit in (("list.json", "services", 100),
                                   ("orgs.json", "organizations", 500)):
         path = os.path.join(cache, name)
-        if not os.path.exists(path):
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(_paged(endpoint, limit), f, ensure_ascii=False)
+        if not _readable(path):
+            _save(path, _paged(endpoint, limit))
     with open(os.path.join(cache, "list.json"), encoding="utf-8") as f:
         rows = json.load(f)
 
     def one(job):
         pid, sub, query = job
         path = os.path.join(cache, sub, pid + ".json")
-        if os.path.exists(path):
+        if _readable(path):
             return
         for attempt in range(3):
             try:
-                data = _get(f"{API}services/{pid}{query}")["data"]
-                with open(path, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False)
+                _save(path, _get(f"{API}services/{pid}{query}")["data"])
                 time.sleep(0.15)
                 return
             except Exception as exc:  # noqa: BLE001 - reported, then retried
@@ -113,8 +140,11 @@ def download(cache: str, progress=None) -> list:
 
 
 def _load_dir(path: str) -> dict:
+    """The cached documents of ``path`` by procedure id, in id order, so that
+    the same cache always builds the same catalogue."""
     out = {}
-    for name in os.listdir(path):
+    names = [n for n in os.listdir(path) if n.endswith(".json")]
+    for name in sorted(names, key=lambda n: (len(n), n)):
         with open(os.path.join(path, name), encoding="utf-8") as f:
             d = json.load(f)
         out[d["id"]] = d
@@ -124,7 +154,8 @@ def _load_dir(path: str) -> dict:
 def _steps(raw: list, prefix: str) -> list:
     steps = []
     for s in raw or []:
-        g = lambda k: s.get(prefix + k)  # noqa: E731
+        def g(k, s=s):          # the field of this step: bound now, not when called
+            return s.get(prefix + k)
         steps.append({
             "n": g("num_id"),
             "title": (g("title") or "").strip(),
@@ -150,14 +181,17 @@ def build(cache: str) -> dict:
         orgs = {str(o["id"]): o["title"] for o in json.load(f)}
 
     # Official Greek -> English strings, learnt from the procedures that
-    # MITOS publishes in both languages (aligned field by field).
-    official: dict = {}
+    # MITOS publishes in both languages (aligned field by field). When they
+    # translate a string differently, the most frequent rendering wins, and
+    # of equally frequent ones the first in procedure-id order.
+    seen: dict = {}
 
     def learn(a, b):
         if isinstance(a, str) and isinstance(b, str) and a.strip() != b.strip():
-            official.setdefault(a.strip(), b.strip())
+            counts = seen.setdefault(a.strip(), {})
+            counts[b.strip()] = counts.get(b.strip(), 0) + 1
 
-    for pid, e in en.items():
+    for pid, e in sorted(en.items(), key=lambda x: (len(x[0]), x[0])):
         g = el.get(pid)
         if not g:
             continue
@@ -166,21 +200,23 @@ def build(cache: str) -> dict:
                          ("process_steps_digital", "step_digital_")):
             sg, se = mg.get(key) or [], me.get(key) or []
             if len(sg) == len(se):
-                for a, b in zip(sg, se):
+                for a, b in zip(sg, se, strict=True):
                     for field in ("title", "official", "implementation"):
                         learn(a.get(pre + field), b.get(pre + field))
         for field in ("life_events", "provided_to"):
             a = mg["process"].get(field) or []
             b = me["process"].get(field) or []
             if len(a) == len(b):
-                for x, y in zip(a, b):
+                for x, y in zip(a, b, strict=True):
                     learn(x, y)
+    # dicts keep insertion order, so max() returns the first of a tie
+    official = {g: max(counts, key=counts.get) for g, counts in seen.items()}
 
     procedures = {}
     for pid, d in sorted(el.items()):
         m = d["metadata"]
         p = m.get("process", {})
-        requires = {}
+        requires: dict[str, bool] = {}
         for ev in m.get("process_evidences") or []:
             for rel in ev.get("evidence_related_process") or []:
                 if rel["id"] == pid:

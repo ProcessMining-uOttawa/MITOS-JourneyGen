@@ -82,9 +82,9 @@ def test_true_episodes_put_a_shared_instance_in_both_journeys():
         "case_id": ["s1", "s2", "s3"], "episode_id": ["E1", "E2", ""],
         "shared_with": ["E2", "", "E1"], "scenario": ["birth", "marriage", ""]})
     m = bd.true_journeys(truth)
-    assert sorted(zip(m.case_id, m.journey_id)) == [("s1", "E1"), ("s1", "E2"), ("s2", "E2"),
-                                                    ("s3", "E1")]
-    assert dict(zip(m.journey_id, m.kind))["E2"] == "marriage"
+    assert sorted(zip(m.case_id, m.journey_id, strict=True)) == [
+        ("s1", "E1"), ("s1", "E2"), ("s2", "E2"), ("s3", "E1")]
+    assert dict(zip(m.journey_id, m.kind, strict=True))["E2"] == "marriage"
 
 
 def chain(n, steps, kind, start_day=1, org=None):
@@ -182,7 +182,7 @@ def test_the_score_rewards_reach_and_certainty_and_charges_effort():
     rows = [base, {**base, "then": "C", "effort_level": 4},
             {**base, "then": "D", "register": "not in MITOS"},
             {**base, "then": "E", "journeys": 20, "requests_saved": 20}]
-    scores = dict(zip("BCDE", bd.scored(pd.DataFrame(rows)).score))
+    scores = dict(zip("BCDE", bd.scored(pd.DataFrame(rows)).score, strict=True))
     assert scores["B"] > scores["D"] > scores["C"] and scores["B"] > scores["E"]
     assert scores["B"] == 85 and scores["C"] == round(85 * 0.55)
 

@@ -112,10 +112,10 @@ def candidates(log: pd.DataFrame, min_journeys: int = 10) -> pd.DataFrame:
                 citizen_days_waiting=("wait", "sum"), org_a=("org_a", "first"),
                 org_b=("org_b", "first")).reset_index()
     out = out[out.journeys >= min_journeys]
-    with_a = [has[(k, s)] for k, s in zip(out.kind, out.service_a)]
+    with_a = [has[(k, s)] for k, s in zip(out.kind, out.service_a, strict=True)]
     out["b_follows_a"] = out.journeys / with_a
     out["lift"] = [follows_any[(x, y)] / has_any[x] / (has_any[y] / all_journeys)
-                   for x, y in zip(out.service_a, out.service_b)]
+                   for x, y in zip(out.service_a, out.service_b, strict=True)]
     out["different_organisations"] = (out.org_a != out.org_b) & (out.org_a != "") & (
         out.org_b != "")
     out = out.rename(columns={"service_a": "first", "service_b": "then",
@@ -215,7 +215,7 @@ def pair_evidence(log: pd.DataFrame) -> pd.DataFrame:
         citizen_days=("wait", "sum"), org_a=("org_a", "first"), org_b=("org_b", "first"),
         sid_a=("sid_a", "first"), sid_b=("sid_b", "first"),
         channel_breaks=("channel_break", "mean")).reset_index()
-    key_ab = list(zip(out.kind, out.service_a, out.service_b))
+    key_ab = list(zip(out.kind, out.service_a, out.service_b, strict=True))
     b_first = p.groupby(["kind", "service_a", "service_b"]).size()
     out["b_first"] = [int(b_first.get((k, b, a), 0)) for k, a, b in key_ab]
     out["with_a"] = [int(has[(k, a)]) for k, a, _ in key_ab]
@@ -230,7 +230,8 @@ def pair_evidence(log: pd.DataFrame) -> pd.DataFrame:
     if "outcome" in log.columns:
         n = log.assign(bad=(log.outcome != "completed").astype(int)).groupby(
             ["case:concept:name", "concept:name"]).agg(n=("bad", "size"), bad=("bad", "sum"))
-        ka, kb = list(zip(p.journey, p.service_a)), list(zip(p.journey, p.service_b))
+        ka = list(zip(p.journey, p.service_a, strict=True))
+        kb = list(zip(p.journey, p.service_b, strict=True))
         counts = p[["kind", "service_a", "service_b"]].assign(
             requests=n.n.reindex(ka).to_numpy() + n.n.reindex(kb).to_numpy(),
             failed=n.bad.reindex(ka).to_numpy() + n.bad.reindex(kb).to_numpy()).groupby(
@@ -402,8 +403,8 @@ def opportunities(log: pd.DataFrame, requires: dict | None = None, share: float 
                         f"{r.journeys_with_it:,} journeys that hold it "
                         f"({r.share_repeating:.0%}): {r.extra_requests:,} extra requests."
                         + (failure_text(*by_service.loc[(r.kind, r.service)])
-                           if has_outcome else ""),
-            **(failures(*by_service.loc[(r.kind, r.service)]) if has_outcome
+                           if by_service is not None else ""),
+            **(failures(*by_service.loc[(r.kind, r.service)]) if by_service is not None
                else failures(0, 0))})
 
     spans = log.groupby("case:concept:name").agg(a=("start_timestamp", "min"),
@@ -441,8 +442,9 @@ def opportunities(log: pd.DataFrame, requires: dict | None = None, share: float 
                         f"median {mine.days.median():.0f} days and "
                         f"{mine.n.median():.0f} requests."
                         + (failure_text(*by_service.loc[kind].loc[list(core.index)].sum())
-                           if has_outcome else ""),
-            **(failures(*by_service.loc[kind].loc[list(core.index)].sum()) if has_outcome
+                           if by_service is not None else ""),
+            **(failures(*by_service.loc[kind].loc[list(core.index)].sum())
+               if by_service is not None
                else failures(0, 0))})
     cols = ["kind", "recommendation", "what", "first", "then", "journeys", "requests_saved",
             "citizen_days_between", "median_wait_days", "lift", "effort_level", "difficulty",
@@ -492,7 +494,10 @@ def top(opp: pd.DataFrame, n: int = 10, per_kind: int = 3, per_type: int = 4) ->
     kind of journey, ``per_type`` of one kind of recommendation and one entry
     for a pair of services, so that the list does not fill up with variations
     of one finding."""
-    chosen, per, types, pairs = [], {}, {}, set()
+    chosen: list = []
+    per: dict = {}
+    types: dict = {}
+    pairs: set = set()
     for r in opp.sort_values(["score", "journeys"], ascending=False).itertuples():
         pair = (r.kind, frozenset((r.first, r.then)))
         if (per.get(r.kind, 0) >= per_kind or pair in pairs

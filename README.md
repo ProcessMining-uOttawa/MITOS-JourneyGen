@@ -47,7 +47,7 @@ not been used for a while it sleeps, and waking it takes about a minute.
 
 ## Quick start
 
-Python 3.10 or later. The generator uses the standard library only; the methods
+Python 3.11 or later (the app needs Streamlit 1.68, which needs it). The generator uses the standard library only; the methods
 in `prototype/` need `pip install -r prototype/requirements.txt`.
 
 ```bash
@@ -90,7 +90,7 @@ python bundles.py out/ --journeys out/journeys_hawkes.csv
 
 | Command | What it does | Main options |
 |---|---|---|
-| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both`, `--gzip`, `--lang en\|el\|both`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
+| `generate.py` | Writes a log, its ground truth and a manifest | `--citizens` (2000), `--seed` (1), `--out` (`out/`), `--format csv\|xes\|both`, `--gzip`, `--lang en\|el\|both`, `--repeats` (`repeats.json` with the bundled scenarios), `--no-repeats`, `--rate-scale` (a stress test), `--scenarios`, `--catalogue`, `--translations`, `--describe` (print the scenarios, generate nothing), `--version` |
 | `bundles.py FOLDER` | From journeys to an answer: the journey-level log for PM4Py-UCM and the ranked integration opportunities | `--journeys` (a method's journeys; the true episodes otherwise), `--min-size` (2), `--no-register` |
 | `prototype/discover.py FOLDER` | Journeys by a delay mixture per pair of services | `--link-at` (0.5) |
 | `prototype/hawkes.py FOLDER` | Journeys by a Hawkes process | `--verbose` |
@@ -135,8 +135,10 @@ them, and the words the tool uses.
   estimate of the size and time comes first, from a short trial run. While it
   runs the app shows citizens done, time elapsed and time left, running counts
   and the stage it is in, and the run can be stopped. The result is one zip.
-- **Inspect.** Counts, episodes per scenario, how long episodes last, and one
-  citizen's instances on a time axis, coloured by true episode.
+- **Inspect.** Counts, episodes per scenario, how long episodes last (a box
+  plot per life event), and one citizen's instances on a time axis: a row per
+  true episode, with a reused instance drawn in both rows, or a row per
+  service.
 - **Bundles to integrate.** Which services are used together and in what order,
   from the true episodes or from a method's journeys. It opens with the ten
   best trade-offs and then every recommendation, by numbered kind, each with
@@ -158,7 +160,14 @@ them, and the words the tool uses.
   added. The view says how many shared instances the log has and warns when
   they are too few to judge *shared found*.
 - **Catalogue.** The date of the MITOS snapshot, what the last refresh changed,
-  and a refresh on demand.
+  and a refresh on demand. *Look up a procedure* shows any procedure as a
+  process model: its steps as a diagram in BPMN notation (a task per step, a
+  gateway where there is a choice, failure branches in red), then as a table.
+  The Scenarios view shows the same for the procedures of a life event. The
+  diagram is the flow the generator follows; a link opens the diagram MITOS
+  draws itself, with the documents each step needs.
+
+![The certificate of family status as a process model, in the Catalogue view](docs/images/app_procedure_diagram.png)
 
 | | |
 |---|---|
@@ -192,16 +201,33 @@ your own machine and 5,000 when hosted, where the whole log is held in memory
 on a shared machine; set `MITOS_MAX_CITIZENS` to change that, or use the
 command line.
 
-With the defaults (2,000 citizens, seed 1) the log has 75,064 events in 10,290
-service instances of 55 services, used by 1,765 citizens (the others used no
-service in the window). 4,522 instances belong to 955 life-event episodes and
-5,768 are background. 26 instances serve more than one purpose: 8 belong to
-one episode and were reused by another, and 18 are background uses that an
-episode later reused.
+With the defaults (2,000 citizens, seed 1) the log has 121,367 events in 14,839
+service instances of 55 services, used by 1,902 citizens (the others used no
+service in the window). 4,373 instances belong to 885 life-event episodes and
+10,466 are background, solemn declarations above all. 22 instances serve more
+than one purpose: 7 belong to one episode and were reused by another, and 15
+are background uses that an episode later reused.
 
 `--rate-scale 4` multiplies every life-event rate. It is a stress test: the
-episodes of one citizen overlap far more often, and about 1 instance in 145 is
+episodes of one citizen overlap far more often, and about 1 instance in 175 is
 shared.
+
+## Words used here
+
+| Word | Meaning, and the process mining term |
+|---|---|
+| Procedure, or service | One administrative procedure published in MITOS. It is the *process*. |
+| Step | One thing done in a procedure, as MITOS lists it. It is the *activity*; a performed step is an *event*, with a start and a completion. |
+| Step tree | How MITOS orders the steps of a procedure: a main line, and under some steps the alternatives that follow them. It is MITOS's own structure, not a process tree in the process mining sense. |
+| Service instance | One citizen using one procedure once. It is the *case* of `events.csv`. The citizen is an attribute of the case. |
+| Life event | Something that happens to a citizen and makes them start several procedures. |
+| Scenario | The recipe for one kind of life event: its procedures, their chances, order and delays. Scenarios describe a population; they are not one citizen's history. |
+| Repeat likelihood | How likely a citizen who already obtained a service requests it again in a later life event, set per service in `repeats.json`. |
+| Episode | One life event of one citizen, with the service instances it caused. |
+| Background | Service instances generated independently of any life event: unrelated one-off uses of popular services. An episode can reuse one; the ground truth then assigns it to that episode as well. |
+| Evidence | A procedure that another requires, according to MITOS. |
+| Journey | What a method believes is an episode. In `journey_log`, a journey is the case and a service is the activity. |
+| Ground truth | Which episode each instance belongs to, as the generator made it. See [Reading the ground truth](#reading-the-ground-truth). |
 
 ## What is written
 
@@ -211,10 +237,11 @@ shared.
 | `truth_instances.csv` | Ground truth per instance: which episode it belongs to, or background. |
 | `truth_episodes.csv` | Ground truth per episode: scenario, life-event time, span, services in order. |
 | `services.csv` | The services that occur, with their MITOS ids, Greek titles and links. |
-| `manifest.json` | Arguments, seed, counts and the date of the MITOS snapshot. |
+| `manifest.json` | Arguments, seed, counts and the date of the MITOS snapshot. `life_events` gives, by scenario, the life events drawn, those that left a request, and the requests left out because the citizen had obtained the service before. |
 
 The default dataset is included in `out/`, so it can be used without running
-anything.
+anything. Its log is there twice: `events.csv`, and `events.xes.gz` with the
+same events for tools that read XES (made with `--format both --gzip`).
 
 `events.csv` carries no hint of the bundles. Keep the `truth_*` files away from
 the method under test and use them only to score it.
@@ -237,6 +264,11 @@ the method under test and use them only to score it.
 `activity_el` to the English ones.
 
 ### Reading the ground truth
+
+The truth is true **by construction**: it records what the generator did,
+given the scenarios and the population it was told to simulate. It is exact
+for the log it comes with, which is what makes a method checkable, and it says
+nothing about what real citizens do.
 
 In `truth_instances.csv`, `origin` is `scenario` or `background`. A scenario
 instance has an `episode_id`, and a `role`: `goal` for a procedure the scenario
@@ -280,9 +312,10 @@ belongs to that episode too. So the true grouping is not a partition.
    between the minimum and maximum that MITOS gives. Counter steps happen in
    office hours. An unsuccessful or abandoned instance is usually retried.
 6. **Background.** Each citizen also uses popular services on their own, at
-   random times. These are often the same services that scenarios pull in as
-   evidence (solemn declaration, tax clearance, family-status certificate), so
-   they co-occur with everything by chance.
+   random times, each service at its own yearly rate. These are often the
+   same services that scenarios pull in as evidence (solemn declaration, tax
+   clearance, family-status certificate), so they co-occur with everything by
+   chance.
 
 Two properties are deliberate, because they are what makes the problem hard:
 
@@ -297,13 +330,17 @@ Two properties are deliberate, because they are what makes the problem hard:
 `scenarios.json` defines eight: death of a close relative, birth of a child,
 getting married, retiring, losing a job, moving to another municipality,
 starting university, getting a passport. Each names real MITOS procedures by id.
+A label names the life event; what the log records is the administrative
+procedures that follow it (after a death: its declaration, the registration
+act, the certificates), never the event itself.
 
 **The procedures, their steps, their durations and their evidence links are
 MITOS's** (but for the one refusal step marked as synthetic, in step 4 above).
 **Everything else is an assumption of this dataset**: which procedures
 form a scenario, how often a life event happens, the probability that a citizen
 starts each procedure, the delays, the reuse and retry behaviour, the
-background rates. None of it is measured. Change it in `scenarios.json`; the
+background rates. None of it is measured yet, though a background rate can
+come from usage statistics and says so. Change it in `scenarios.json`; the
 file explains each key.
 
 To add a scenario, look up the procedure ids on mitos.gov.gr, add a block, and
@@ -311,10 +348,103 @@ run `--describe` to see the evidence that comes with it. MITOS sometimes lists
 evidence that applies only in special cases (a death certificate for a birth
 allowance); set its chance under `evidence` to lower or remove it.
 
+### Services requested again
+
+A life event can happen to a citizen more than once in the window, and its
+procedures then start again. That is right for a passport or a birth, not for
+a first old-age pension. `repeats.json` says, per service, how likely a citizen
+who already obtained it in an earlier life event requests it again: 0 never, 1
+every time.
+
+- **When a service counts as obtained.** A request of it, as the goal of a
+  life event or as evidence for another request, that was completed in
+  another life event by the moment this one happens. Life events are
+  simulated in the order they happen, so a request still under way, or one
+  that ends later, never stops a request; background use does not count. A
+  goal request is the only one left out: evidence follows its own reuse rule.
+  The question is asked when the life event happens, not when the citizen
+  applies: a goal that waits some months after its life event is still
+  requested if another life event obtained the service in the meantime.
+
+- **Only what is known.** A service that is not listed is requested again
+  every time, as before this file existed, so values can be added one service
+  at a time and a catalogue refresh needs nothing. Each entry says why.
+- **Bundled values.** The private-sector old-age pension is set at 5% (a
+  small value standing for second careers, such as the military or education,
+  that the scenario does not list) and the first-year registration at 10% (a
+  second degree). With them, the default log leaves out 1 second retirement
+  and 4 second registrations.
+- **Not a retry.** A request that failed or was abandoned is retried inside
+  its life event whatever the file says; services that wait for a skipped one
+  are skipped with it.
+- **Where to change it.** In the app, the column *again, if obtained before*
+  of a scenario's procedures; on the command line, `--repeats FILE`, or
+  `--no-repeats` to give the log that a configuration gave before this file
+  existed. A project saved from the app carries its values.
+- **Older configurations.** The bundled scenarios run with `repeats.json`. A
+  scenarios file or project saved without likelihoods runs without them, in
+  the app and with `--scenarios`, so it gives the log it gave before; add
+  `--repeats repeats.json` to apply the bundled values to it. The manifest
+  records which applied.
+- **What a request left out means.** The count in the manifest and in
+  Inspect is of requests, not life events: one life event can leave out one
+  request and make others, and a likelihood of 0 still lets a citizen whose
+  earlier request failed try again in a later life event.
+
+### Background use
+
+Each background service has its own rate in `scenarios.json`: how many times
+a year an average citizen requests it for a reason unrelated to any life
+event.
+
+```json
+"265882": {"per_year": 1.31, "service": "Solemn declaration and electronic solemn declaration",
+           "source": "GRNET (EDYTE SA): 5,526,545 solemn declarations issued through gov.gr in 2022 ..."}
+```
+
+- **From statistics.** A yearly count of requests divided by the population
+  is the rate, so a published figure goes straight in. Subtract the requests
+  the scenarios already make as evidence, which the log adds on top, and say
+  in `source` which period, channel and population the figure covers.
+- **One service at a time.** Changing one rate leaves the others as they
+  were. In the log, a citizen's background requests are drawn at the total
+  of the rates, each picking its service in proportion to them, which is the
+  same as drawing every service at its own rate. Some citizens use services
+  more than others (a random activity level, 1 on average).
+- **By age group, if needed.** `"by_age": {"75+": 0.5}` sets the rate for
+  some age groups; 0 means that group never requests the service. In the
+  app, the age columns show each group's rate. A cell left at the general
+  rate follows it when the general rate changes; a cell changed to another
+  value becomes that group's own rate. (A group's own rate equal to the
+  general rate is the same thing until the general rate changes, when it
+  follows.) Rows can be deleted from the table; a service is added with the
+  search below it.
+- **Bundled values.** The solemn declaration and the authorisation are
+  fitted to GRNET's counts of documents issued through gov.gr in 2022
+  (5,526,545 and 1,515,062; the Ministry of Digital Governance's *Four-year
+  programme of the National Policy on Administrative Procedures 2020-2024*,
+  January 2023, section 3.1), over the 8.75 million adults of the 2021
+  census: 0.632 and 0.173 issued per adult and year. GRNET counts documents
+  issued online, so `docs/calibrate_background.py` fits the rate at which
+  the log's *completed digital* requests match those counts, once the
+  scenarios' own are subtracted: 1.31 and 0.176 requests a year, in both
+  channels. The counter part is inferred, not measured. Rerun the script
+  when the scenarios, the channels or the failure model change; it also
+  prints what the log gives with the configured rates. The solemn
+  declaration is by far the most frequent request, as people who know Greek
+  public services say. The other services keep their share of the 1.5 a year
+  of release 1.1.0, as assumptions; each entry says which.
+- **In the app**, the Population view shows the rates in a table, with a
+  column per age group on request and the total below it.
+- **Older files.** Releases up to 1.1.0 gave one `rate_per_year` shared by
+  relative weights. Such a file, or a project saved then, is read as it was
+  and gives the log it gave; the app converts it to rates per service only
+  when a value is changed.
+
 ## The catalogue
 
-`catalogue.json.gz` is a snapshot of all 4,416 published MITOS procedures,
-reduced to what the generator needs: titles, owner, life events, the two step
+`catalogue.json.gz` is a snapshot of all the published MITOS procedures (4,438
+in the snapshot of 2026-12-19), reduced to what the generator needs: titles, owner, life events, the two step
 trees (counter and digital) and the evidence links. Any of them can be used in
 a scenario.
 
@@ -324,7 +454,12 @@ A scheduled job (`.github/workflows/refresh-catalogue.yml`) downloads all of
 MITOS again on the first of every month, compares the result with the catalogue in the
 repository and commits the new one only when its content differs. It writes
 what changed to `CATALOGUE_CHANGES.md` and `catalogue_changes.json`: new,
-withdrawn and changed procedures, and which bundled scenarios are affected.
+withdrawn and changed procedures, which bundled scenarios are affected, and,
+counted apart, the procedures whose English step names changed without the
+procedure changing: a log made afterwards does not use the same labels.
+When two procedures translate the same Greek step differently, the more
+frequent English wins, and of equally frequent ones that of the lower
+procedure id, so the same download always gives the same catalogue.
 
 The comparison is on content, not dates. MITOS's own update dates and its
 change feed are dominated by automated bulk edits (every procedure showed an
@@ -333,10 +468,20 @@ whether a procedure really changed.
 
 The generator and the app always use the latest catalogue. A scenario that
 names a procedure MITOS has withdrawn is reported and must be fixed before a
-log can be generated. Each refresh is tagged `catalogue-<date>`; check that tag
-out to reproduce a dataset made with an earlier catalogue, whose date is in the
-dataset's `manifest.json`. The dataset in `out/` was made with the catalogue of
-2026-11-16.
+log can be generated. Each refresh is tagged `catalogue-<date>`, and a
+dataset's `manifest.json` gives the date of the catalogue it was made with. To
+reproduce it, keep the generator, `scenarios.json` and `repeats.json` of the
+release that made it and restore only the catalogue file from that tag:
+
+```bash
+git show catalogue-2026-11-16:catalogue.json.gz > old.json.gz
+python generate.py --catalogue old.json.gz --out again/
+```
+
+Checking out the whole tag instead gives the generator as it was on that
+date, which may lack later features. The dataset in `out/` was made with the
+catalogue of 2026-11-16, before repeats were judged by time; it and the
+figures computed from it are regenerated before the next release.
 
 To refresh by hand:
 
@@ -420,7 +565,7 @@ pip install pytest pytest-cov bandit
 python -m pytest tests -q
 ```
 
-About 135 test cases (all passing; see
+About 220 test cases (all passing; see
 [docs/test_results.md](docs/test_results.md), case by case): worked examples
 whose answers were computed by hand, the rules every generated log promises
 (durations within the MITOS bounds, counter steps in office hours, the retry
@@ -436,8 +581,8 @@ Three checks judge the tests themselves, described in
   first scan, and a review of what it cannot see, led to a downloader that
   only talks to the MITOS API, checked procedure ids, a safe XES writer, and
   limits a loaded project cannot exceed.
-- **Coverage.** About 93% of the statements (`python -m pytest tests --cov`).
-- **Mutation.** `python tests/mutation_check.py --without-golden` plants 34
+- **Coverage.** About 95% of the statements (`python -m pytest tests --cov`).
+- **Mutation.** `python tests/mutation_check.py --without-golden` plants 42
   realistic bugs one at a time; the tests catch every one.
 
 On GitHub the tests run for every pull request on Linux and Windows, with a
@@ -508,26 +653,32 @@ other two.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Journeys clean |
 |---|---|---|---|---|---|
-| Mixture, overlapping | 85% | 94% | 89% | 84% | 80% |
-| Mixture, partition | 78% | 98% | 87% | 94% | 81% |
-| Hawkes, overlapping | 94% | 84% | 89% | 83% | 94% |
-| Hawkes, partition | 94% | 82% | 88% | 83% | 94% |
-| Latent, overlapping | 93% | 79% | 85% | 76% | 91% |
-| Latent, partition | 93% | 77% | 84% | 75% | 91% |
-| Best fixed gap (30 days) | 74% | 74% | 74% | 79% | 73% |
+| Mixture, overlapping | 84% | 94% | 89% | 80% | 79% |
+| Mixture, partition | 77% | 98% | 86% | 94% | 78% |
+| Hawkes, overlapping | 91% | 88% | 89% | 81% | 91% |
+| Hawkes, partition | 91% | 87% | 89% | 81% | 92% |
+| Latent, overlapping | 86% | 84% | 85% | 76% | 80% |
+| Latent, partition | 88% | 80% | 84% | 74% | 81% |
+| Best fixed gap (30 days) | 58% | 77% | 66% | 75% | 55% |
 
-On a 10,000-citizen log the latent model's 12 kinds include one for each of the
-eight scenarios, and more than 90% of its journeys fall in the kind of their
-scenario. On the default log, with 49 university episodes, that scenario gets
-no clear kind of its own: its journeys share kinds with other life events.
+The learnt methods hold up under the unrelated use that surrounds the life
+events; a fixed gap does not. On the default log of release 1.1.0, with 1.5
+unrelated requests per citizen and year instead of today's 2.6, the 30-day gap
+reached 73% F1 and the learnt methods 85% to 90%, about what they reach now.
+
+On a 10,000-citizen log the latent model's 12 kinds include one for seven of
+the eight scenarios, and 82% of its journeys fall in the kind of their
+scenario. The birth of a child shares a kind with losing a job and starting
+university there; which scenario misses out varies from one log to the next
+(on the default log, getting married, with 90% of journeys in the right kind).
 
 Precision and recall are over pairs of instances: "share a journey" against
 "share a true episode". These are prototypes, with hand-set thresholds and no
 control for the number of service pairs tested.
 
 **No log-only method finds the truly shared instances.** With `--rate-scale 4`
-and 10,000 citizens, 849 instances are shared; the overlapping mixture puts 7%
-of them in two journeys, Hawkes 2% and the latent model 2%. Overlap helps by not
+and 10,000 citizens, 813 instances are shared; the overlapping mixture puts 7%
+of them in two journeys, Hawkes 3% and the latent model 2%. Overlap helps by not
 merging two episodes through a bridge, not by recognising a reused certificate.
 A reuse leaves no event: the second episode simply lacks a request.
 
@@ -549,11 +700,11 @@ earlier A the citizen holds; that A stays in its own journey too.
 
 | Default dataset | Precision | Recall | F1 | Episodes whole | Shared found |
 |---|---|---|---|---|---|
-| Hawkes | 94% | 84% | 89% | 83% | 0% |
-| Hawkes + register | 93% | 90% | 92% | 89% | 62% |
-| Mixture + register | 84% | 96% | 90% | 89% | 50% |
-| Latent + register | 91% | 82% | 87% | 79% | 50% |
-| Register only | 94% | 31% | 46% | 41% | 42% |
+| Hawkes | 91% | 88% | 89% | 81% | 14% |
+| Hawkes + register | 89% | 93% | 91% | 89% | 82% |
+| Mixture + register | 83% | 97% | 89% | 85% | 55% |
+| Latent + register | 85% | 87% | 86% | 81% | 68% |
+| Register only | 93% | 31% | 46% | 39% | 45% |
 
 The register alone is precise and badly incomplete, worse than a fixed gap:
 it knows that a pension needs a certificate, not that a move brings both a
@@ -563,8 +714,8 @@ does the one thing learning cannot, and little else.
 Read these numbers with care. The generator built its bundles from the same
 evidence links, so the register fits this data better than it would fit real
 logs, where not every requirement is exercised and not every dependency is
-written down. The default dataset has only 26 shared instances; with
-`--rate-scale 4` and 10,000 citizens (849 of them) Hawkes + register finds 70%.
+written down. The default dataset has only 22 shared instances; with
+`--rate-scale 4` and 10,000 citizens (813 of them) Hawkes + register finds 75%.
 
 ## From journeys to an answer
 
@@ -597,10 +748,10 @@ the kind of life event as the case attribute `kind` when it is known.
 | `repeated_requests.csv` | Services requested more than once inside a journey. |
 
 On the default dataset, with the true episodes, the strongest candidates are
-*Solemn declaration* then *Greek passport* (222 journeys, 3 days apart, two
-ministries), *MyPhoto* then *Greek passport* (191 journeys) and *Declaration
-of a death* then *Death registration act* (123 journeys). The
-death registration act is requested again in 69% of the journeys that hold it:
+*MyPhoto* then *Greek passport* (184 journeys, 3 days apart, two ministries),
+*Solemn declaration* then *Greek passport* (179 journeys) and *Declaration of
+a death* then *Death registration act* (130 journeys). The death
+registration act is requested again in 62% of the journeys that hold it:
 the duplication an integration would remove.
 
 ### From tables to recommendations
@@ -643,7 +794,7 @@ nobody wrote down.
 and a lift of 1.5. An unordered pair is left out when both services already
 belong to the entry point of their life event: the entry point says once what
 the pairs would say for every two of its services. On the default dataset that
-leaves 85 recommendations, 23 of them unordered pairs.
+leaves 84 recommendations, 18 of them unordered pairs.
 
 **Failed requests.** `truth_instances.csv` says how each request ended, as a
 real system's status field would. With it, each recommendation counts the
@@ -667,10 +818,11 @@ lift is low) and effort (full at level 1, down to 55% at level 4). The weights a
 they make the ranking reproducible and open to argument, not right.
 
 On the default dataset the list opens with one entry point for getting a
-passport (275 journeys, two organisations, 115 failed requests among those
-concerned, score 52), then one for a death in the family (123 journeys, score
-35), then *Death registration act* and *Certificate of closest relatives* as
-one step (100 journeys, one organisation, confirmed by MITOS, score 34).
+passport (241 journeys, two organisations, 92 failed requests among those
+concerned, score 52), then *Death registration act* and *Certificate of
+closest relatives* as one step (104 journeys, one organisation, confirmed by
+MITOS, score 44), then one entry point for a death in the family (130
+journeys, score 38).
 
 **The ranking travels with the log.** `journey_log` carries it as attributes:
 
@@ -708,7 +860,7 @@ timestamps.
 The model for *Getting a passport*, in BPMN notation, with the organisations as
 coloured boxes: MyPhoto and the solemn declaration (Digital Governance) before the
 issuance (Citizen Protection), and a birth certificate (Interior) only when
-none is valid. Both pictures are from PM4Py-UCM 0.10.0rc6. The app of that
+none is valid. Both pictures are from PM4Py-UCM 0.10.1. The app of that
 version divides each kind into smaller maps; this one is the kind as a single
 map, as the Python call above gives it.
 

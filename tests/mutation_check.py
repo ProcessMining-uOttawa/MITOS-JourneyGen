@@ -98,6 +98,25 @@ MUTANTS = [
      "if False:   # nothing happened in this log", "Hawkes fails on a log without any event"),
     ("generate.py", "if len(path) > 1 else []) + [REFUSAL]", "if len(path) > 1 else path)",
      "a refused request shows its steps and no refusal"),
+    ("prototype/score.py", "float(flagged.isin(list(shared)).mean()) if len(flagged)",
+     "float(pd.Index(list(shared)).isin(flagged).mean()) if len(flagged)",
+     "shared precision is shared found under another name"),
+    ("diagram.py", "return [(a, b) for a, b in edges if a in reached]", "return edges",
+     "the diagram draws steps no request can reach as part of the flow"),
+    ("charts.py", "until = max(row[\"end\"], row[\"start\"] + reach)", "until = row[\"end\"]",
+     "requests too close to tell apart are drawn on top of each other"),
+    ("generate.py", "        return self.rng.random() < likelihood", "        return True",
+     "a service obtained before is always requested again"),
+    ("generate.py", "and inst[\"episode\"] is not ep and inst[\"end\"] <= when",
+     "and inst[\"episode\"] is not ep",
+     "a service completed after a life event stops the request it makes"),
+    ("generate.py", "return any(inst[\"pid\"] == pid and inst[\"episode\"] is not None",
+     "return any(inst[\"pid\"] == pid and inst[\"role\"] == \"goal\"",
+     "a service obtained as evidence does not count as obtained"),
+    ("generate.py", "rate = entry.get(\"by_age\", {}).get(age, entry[\"per_year\"])",
+     "rate = entry[\"per_year\"]", "a background rate set by age group is ignored"),
+    ("generate.py", "    return sum(rates.values()), rates", "    return sum(rates.values()), "
+     "dict.fromkeys(rates, 1)", "every background service is picked equally often"),
 ]
 
 TESTS = ["tests", "-x", "-q", "-p", "no:cacheprovider", "--ignore=tests/test_app.py"]

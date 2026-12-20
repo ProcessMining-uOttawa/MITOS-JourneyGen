@@ -92,8 +92,16 @@ def search_index() -> pd.DataFrame:
 
 
 def bundled() -> dict:
+    """The bundled scenarios, with the repeat likelihoods of repeats.json."""
     with open(os.path.join(HERE, "scenarios.json"), encoding="utf-8") as f:
-        return json.load(f)
+        cfg = json.load(f)
+    cfg["repeats"] = gen.load_repeats(os.path.join(HERE, "repeats.json"))
+    return cfg
+
+
+def repeat_of(pid: str) -> float:
+    """How likely a citizen who obtained ``pid`` requests it again (1: always)."""
+    return float(cfg.get("repeats", {}).get(pid, {}).get("repeat", 1.0))
 
 
 def title(pid: str) -> str:
@@ -194,10 +202,26 @@ def steps_table(pid: str) -> None:
     st.caption(f"{MITOS} [{pid} on MITOS](https://id.mitos.gov.gr/{pid}) · "
                f"owner: {p['org_en'] or p['org'] or 'not given'} · "
                f"validity of the result: {p['validity'] or 'not given'}")
+    import diagram
     for label, steps in (("At the counter", p["steps"]), ("Digital", p["digital_steps"])):
         if not steps:
             continue
         st.markdown(f"**{label}**")
+        # The procedure as a model: the flow an instance follows through its steps.
+        # at its natural size, in a box that scrolls: stretched to the page a long
+        # procedure is unreadable
+        with st.container(height=min(520, 150 + 95 * len(steps)), border=True):
+            st.graphviz_chart(diagram.dot(steps, cat.en, "TB"), width="content")
+        st.caption("The procedure MITOS publishes, as the generator walks it, in BPMN "
+                   "notation: a box is a step, with who performs it; a diamond is a choice "
+                   "between alternatives; a red box marked *unsuccessful* is an alternative "
+                   "that fails the request; a dashed box is a step MITOS lists after one that "
+                   "always ends the procedure, so no request reaches it. A completed request "
+                   "in the log is one path from the green circle to the red one. An abandoned "
+                   "request stops part-way, and a request refused for lack of evidence may end "
+                   "on a synthetic refusal step that is not in the diagram. MITOS draws its own "
+                   f"diagram, with the documents each step needs: [open it on MITOS]"
+                   f"({diagram.mitos_bpmn_url(pid, label == 'Digital')}).")
         st.dataframe(pd.DataFrame([{
             "step": s["n"], "name": cat.en(s["title"]), "who": cat.en(s["role"]),
             "how": cat.en(s["how"]), "shortest": s["min"] or "", "longest": s["max"] or "",
@@ -225,6 +249,13 @@ with st.sidebar:
             loaded = doc["config"] if "config" in doc else doc
             for part in ("window", "population", "behaviour", "background", "scenarios"):
                 loaded[part]
+            malformed = gen.format_problems(loaded)
+            if malformed:
+                # refused before it replaces the project in use: nothing could show it
+                raise ValueError(" ".join(malformed))
+            # saved before repeat likelihoods existed: none, so that it gives the
+            # log it gave then
+            loaded.setdefault("repeats", {})
             ss.cfg = loaded
             ss.settings.update(doc.get("settings", {}))
             forget("scenario_pick", "editing", *SETTING_KEYS)
@@ -256,19 +287,28 @@ if problems and view != "Catalogue":
 # ------------------------------------------------------------------ guidance
 GLOSSARY = """
 - **Citizen.** A made-up person. Nothing in a log is real.
-- **Procedure** (or service). One of the 4,416 administrative procedures published in MITOS,
-  such as *Issuance of a Greek passport*.
+- **Procedure** (or service). One of the 4,400 or so administrative procedures published in MITOS,
+  such as *Issuance of a Greek passport*. In process mining terms it is the *process*.
+- **Step.** One thing done in a procedure, as MITOS lists it: the *activity*. A step that
+  was performed is an *event*, with a start and a completion.
+- **Step tree.** How MITOS orders the steps of a procedure: a main line, and under some
+  steps the alternatives that follow them.
 - **Service instance.** One citizen using one procedure once. It is the *case* of the log;
-  its events are the steps of the procedure.
+  its events are the steps of the procedure. The citizen is an attribute of the case.
 - **Life event.** Something that happens to a citizen and makes them start several
-  procedures: a death in the family, a birth, a job loss.
+  procedures: a death in the family, a birth, a job loss. The log records the procedures
+  that follow, not the event itself.
 - **Scenario.** The recipe for one kind of life event: which procedures it starts, how
   likely each one is, in what order and after what wait.
 - **Episode.** One life event of one citizen, with all the service instances it caused.
-  Episodes are the ground truth.
+  Episodes are the ground truth: true by construction, because the generator made them
+  from the scenarios. They say nothing about what real citizens do.
 - **Evidence.** A procedure that another procedure requires, according to MITOS: a birth
   allowance needs a family-status certificate. Evidence is added to an episode by itself.
-- **Background.** Service instances that belong to no life event.
+- **Background.** Service instances generated independently of any life event: a citizen's
+  unrelated one-off uses of popular services, at random times. In the default log they are
+  more than half of the instances. An episode may reuse a certificate obtained that way;
+  the ground truth then assigns that instance to the episode as well.
 - **Journey.** What a method under test *believes* is an episode. Scoring compares journeys
   with episodes.
 """
@@ -326,7 +366,13 @@ def story(scen: dict) -> str:
         after = [a for a in x.get("after", []) if a in number]
         when = (f"{wait} after step {listing([number[a] for a in after])} succeeds" if after
                 else f"{wait} after the life event")
-        lines.append(f"{n}. **{title(x['id'])}**: {chance_words(x['p'])}, {when}.")
+        again = repeat_of(x["id"])
+        repeat = ("" if again >= 1 else
+                  " A citizen who had already obtained it in an earlier life event never "
+                  "requests it again." if again <= 0 else
+                  f" A citizen who had already obtained it in an earlier life event requests "
+                  f"it again {again:.0%} of the time.")
+        lines.append(f"{n}. **{title(x['id'])}**: {chance_words(x['p'])}, {when}.{repeat}")
     return "\n".join(lines)
 
 
@@ -370,7 +416,7 @@ def view_start() -> None:
                "change anything to begin.")
     steps = [
         ("1. Generate a log", "Press one button. With the settings as they are it takes a few "
-         "seconds and gives about 75,000 events.", "Generate", "Go to Generate"),
+         "seconds and gives about 120,000 events.", "Generate", "Go to Generate"),
         ("2. Look at it", "See how many episodes each life event produced, how long they last, "
          "and one citizen's services on a time line.", "Inspect", "Go to Inspect"),
         ("3. Score a method", "Upload the journeys your own method found, or run one of the "
@@ -378,7 +424,7 @@ def view_start() -> None:
         ("4. See what to integrate", "Which services are used together and in what order, "
          "with a log you can open in PM4Py-UCM.", "Bundles to integrate", "Go to Bundles"),
     ]
-    for col, (head, text, view, label) in zip(st.columns(4), steps):
+    for col, (head, text, view, label) in zip(st.columns(len(steps)), steps, strict=True):
         with col.container(border=True):
             st.markdown(f"**{ICONS[view]} {head}**")
             st.write(text)
@@ -485,6 +531,8 @@ def view_scenarios() -> None:
         st.markdown(f"Happens to **{who(scen)}**, about **{per_thousand(scen):.1f} times per "
                     "1,000 citizens a year** over the whole population. When it does, the "
                     "citizen starts these procedures:")
+        st.caption("The title names the life event. What the log records is the "
+                   "administrative procedures that follow it, never the event itself.")
         if scen["procedures"]:
             st.markdown(story(scen))
             need = evidence_of(scen)
@@ -516,7 +564,7 @@ def view_scenarios() -> None:
                "does not concern. For orientation: Greece has roughly 11 deaths and 7 births per "
                "1,000 inhabitants a year, but one death concerns several relatives.")
     cols = st.columns(len(cfg["population"]["age_groups"]))
-    for col, age in zip(cols, cfg["population"]["age_groups"]):
+    for col, age in zip(cols, cfg["population"]["age_groups"], strict=True):
         rate = col.number_input(age, 0.0, 5.0, float(scen["rate_per_year"].get(age, 0.0)),
                                 0.01, format="%.3f", key=f"rate:{at}:{age}:{ss.version}")
         if rate > 0:
@@ -545,9 +593,10 @@ def view_scenarios() -> None:
             "id": x["id"], "procedure": title(x["id"]), "in MITOS": shape(x["id"]),
             "chance": float(x["p"]), "after": ", ".join(x.get("after", [])),
             "wait from (days)": float(x["delay_days"][0]),
-            "wait to (days)": float(x["delay_days"][1])} for x in scen["procedures"]],
+            "wait to (days)": float(x["delay_days"][1]),
+            "again, if obtained before": repeat_of(x["id"])} for x in scen["procedures"]],
             columns=["id", "procedure", "in MITOS", "chance", "after", "wait from (days)",
-                     "wait to (days)"])
+                     "wait to (days)", "again, if obtained before"])
 
     if scen["procedures"]:
         edited = table(f"procs:{at}", build, num_rows="dynamic",
@@ -565,7 +614,16 @@ def view_scenarios() -> None:
                                min_value=0.0, help="Shortest wait before the citizen starts it."),
                            "wait to (days)": st.column_config.NumberColumn(
                                min_value=0.0, help="Longest wait. Most citizens act nearer "
-                                                   "the shortest.")})
+                                                   "the shortest."),
+                           "again, if obtained before": st.column_config.NumberColumn(
+                               min_value=0.0, max_value=1.0, step=0.05,
+                               help="How likely a citizen who had already obtained this "
+                                    "service in an earlier life event (as its goal or as "
+                                    "evidence, completed by the time this life event "
+                                    "happens) requests it again: 1 = every time, 0 = never "
+                                    "(a first old-age pension). It belongs to the service, "
+                                    "so it applies in every life event that lists it. "
+                                    "Retries inside one life event are not affected.")})
         kept = []
         known = [x["id"] for x in scen["procedures"]]
         for row in edited.to_dict("records"):
@@ -579,6 +637,14 @@ def view_scenarios() -> None:
             if after:
                 item["after"] = after
             kept.append(item)
+            again = row.get("again, if obtained before")
+            again = 1.0 if again is None or again != again else min(max(float(again), 0.0), 1.0)
+            repeats = cfg.setdefault("repeats", {})
+            if again < 1.0:
+                entry = repeats.setdefault(pid, {"service": title(pid), "why": ""})
+                entry["repeat"] = again
+            elif pid in repeats and repeats[pid].get("repeat", 1.0) < 1.0:
+                repeats[pid]["repeat"] = 1.0
         scen["procedures"] = kept
         st.caption("Double-click a cell to change it. To remove a procedure, tick the box at "
                    "the left of its row and press Delete. The order of the rows is the order "
@@ -697,26 +763,115 @@ def view_population() -> None:
                                              key=f"b:max:{ss.version}")
 
     st.subheader("Background use")
-    st.caption("Unrelated one-off uses of popular services. They are often the same services "
-               "that scenarios pull in as evidence, which is what makes the problem hard. "
-               "More background makes bundles harder to see; none makes the problem trivial.")
+    st.markdown("Besides life events, every citizen uses services for unrelated reasons: one "
+                "certificate here, one solemn declaration there. Each such use is one service "
+                "instance, at a random time in the window, independently of any life event. "
+                "Each service below has its own rate: **how many times a year an average "
+                "citizen requests it** for such a reason. Usage statistics give it directly "
+                "(requests in a year divided by the population); say where it comes from.")
+    st.caption("They are often the same services that scenarios pull in as evidence, which is "
+               "what makes the problem hard: nothing in the log tells a background certificate "
+               "from one requested for a life event. An episode may also reuse a certificate "
+               "the citizen obtained this way; the ground truth then assigns that instance to "
+               "the episode as well. More background makes bundles harder to see; none "
+               "makes the problem trivial.")
     show_remarks(remarks("background"))
-    bg["rate_per_year"] = st.number_input("Uses per citizen and year", 0.0, 50.0,
-                                          float(bg["rate_per_year"]), 0.1)
-    services = table(f"bg:{len(bg['services'])}", lambda: pd.DataFrame({
-        "id": list(bg["services"]), "service": [title(i) for i in bg["services"]],
-        "weight": [float(v) for v in bg["services"].values()]}),
-        num_rows="dynamic", disabled=["id", "service"])
-    got = {str(r["id"]): float(r["weight"] or 0) for r in services.to_dict("records")
-           if r["id"] in bg["services"] and (r["weight"] or 0) > 0}
-    if got:
-        bg["services"] = got
+    background_table(bg, list(pop["age_groups"]))
+    st.caption(f"In all, about **{gen.background_per_year(cfg):.2f} unrelated requests per "
+               "citizen and year**, over the age groups of the population.")
     with st.expander("Add a background service"):
         pid = pick_procedure("Search the MITOS procedures", "bgadd")
         if pid and st.button("Add as background"):
-            bg["services"].setdefault(pid, 1)
+            if "rate_per_year" in bg:
+                bg["services"].setdefault(pid, 1)       # a weight, in the older format
+            else:
+                bg["services"].setdefault(pid, {"per_year": 0.1, "service": title(pid),
+                                                "source": "Assumption"})
             ss.version += 1
             st.rerun()
+
+
+RATE = "per year"
+
+
+def background_table(bg: dict, groups: list) -> None:
+    """The background services with their yearly rates, by age group on
+    request, and their sources, as an editable table written back to ``bg``.
+
+    A configuration in the format of releases up to 1.1.0 (a total rate shared
+    by weights) is shown in rates per service and kept as it is, so that it
+    gives the same log, until a value is changed."""
+    legacy = "rate_per_year" in bg
+    if legacy:
+        st.info("This configuration gives one total rate shared by weights, as releases up to "
+                "1.1.0 did. The table shows what that means per service. It is kept as it "
+                "is, and gives the log it gave, until you change a value.")
+    weights = sum(v for v in bg["services"].values() if not isinstance(v, dict)) or 1.0
+    # the same arithmetic as gen.background_from_table, which reads the table back
+    entries = {pid: (e if isinstance(e, dict) else
+                     {"per_year": bg.get("rate_per_year", 0) * e / weights,
+                      "source": "the total rate shared by weight (release 1.1.0)"})
+               for pid, e in bg["services"].items()}
+    by_age = st.toggle("Rates differ by age group",
+                       value=any(e.get("by_age") for e in entries.values()),
+                       key=f"bg_by_age:{ss.version}",
+                       help="Show a column per age group, filled with the rate per year. "
+                            "Change a cell to give that group a rate of its own; 0 means "
+                            "that group never requests the service.")
+
+    def rows() -> pd.DataFrame:
+        out = []
+        for pid, e in entries.items():
+            # the values to edit first, where they are seen without scrolling
+            row = {"id": pid, RATE: float(e["per_year"])}
+            if by_age:
+                row.update({a: float(e.get("by_age", {}).get(a, e["per_year"]))
+                            for a in groups})
+            row.update({"service": title(pid), "source": e.get("source", "")})
+            out.append(row)
+        return pd.DataFrame(out, columns=["id", RATE] + (groups if by_age else [])
+                            + ["service", "source"])
+
+    name = f"bg:{len(bg['services'])}:{by_age}"
+    key = f"{name}:{ss.version}"
+    if key not in ss or f"base:{key}" not in ss:
+        # The table is about to be built from bg. Its edits are read back
+        # against bg as it is now, on every rerun of the edit session: read
+        # against bg once updated, the age cells that follow the general rate
+        # would turn into rates of their own at its old value.
+        ss[f"orig:{key}"] = copy.deepcopy(bg)
+    # rows can be deleted; a service is added with the picker below the table
+    edited = table(name, rows, num_rows="delete", disabled=["id", "service"], column_config={
+        "id": st.column_config.TextColumn(width="small"),
+        "service": st.column_config.TextColumn(width="medium"),
+        RATE: st.column_config.NumberColumn(min_value=0.0, max_value=50.0, step=0.001,
+                                            format="%.3f", width=90,
+                                            help="How many times a year an average citizen "
+                                                 "requests this service, unrelated to any "
+                                                 "life event. Left empty, it counts as 0."),
+        "source": st.column_config.TextColumn(help="Where the rate comes from: a statistic "
+                                                   "with its period, or an assumption."),
+        **{a: st.column_config.NumberColumn(min_value=0.0, max_value=50.0, step=0.001,
+                                            format="%.3f", width=90,
+                                            help=f"The rate for {a}. Left at the rate per "
+                                                 "year, it follows it; left empty, it is "
+                                                 "the rate per year.") for a in groups}})
+    original = ss[f"orig:{key}"]
+    if edited.equals(ss[f"base:{key}"]):
+        # every cell back at its starting value: so is the background, even
+        # if an earlier rerun of this session wrote an edit into it
+        if bg != original:
+            bg.clear()
+            bg.update(copy.deepcopy(original))
+        return
+    new = gen.background_from_table(edited.to_dict("records"), original, groups, by_age,
+                                    names={pid: title(pid) for pid in original["services"]},
+                                    rate=RATE)
+    bg.clear()
+    bg.update(new)
+    if legacy:
+        ss.version += 1                        # show the table in the new format
+        st.rerun()
 
 
 # ------------------------------------------------------------------ generate
@@ -898,7 +1053,8 @@ def run_generation(est: dict) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         manifest = g.write(tmp, s["lang"], {
             "citizens": int(s["citizens"]), "seed": int(s["seed"]), "lang": s["lang"],
-            "rate_scale": float(s["rate_scale"]), "format": fmt, "scenarios": "scenarios.json"},
+            "rate_scale": float(s["rate_scale"]), "format": fmt, "scenarios": "scenarios.json",
+            "repeats": "in scenarios.json" if cfg.get("repeats") else "none"},
             fmt, True, writing)
         with open(os.path.join(tmp, "scenarios.json"), "w", encoding="utf-8",
                   newline="\n") as f:
@@ -931,6 +1087,7 @@ def view_inspect() -> None:
     st.header(f"{ICONS['Inspect']} Inspect")
     if not need_result():
         return
+    import charts
     r = ss.result
     m, inst, eps = r["manifest"], r["inst"], r["eps"]
     labels = {s["id"]: s["label"] for s in cfg["scenarios"]}
@@ -946,8 +1103,22 @@ def view_inspect() -> None:
                    help="Instances that belong to more than one episode, or background uses "
                         "that an episode reused.")
     st.caption(f"{m['instances_by_origin']['scenario']:,} instances belong to episodes and "
-               f"{m['instances_by_origin']['background']:,} are background. Outcomes: "
+               f"{m['instances_by_origin']['background']:,} are background (unrelated one-off "
+               "uses, set under Population). Outcomes: "
                + ", ".join(f"{v:,} {k}" for k, v in m["outcomes"].items()) + ".")
+    if "life_events" in m:
+        with st.expander("Life events drawn, and those that left no request"):
+            st.caption("A life event is drawn at its rate. It leaves no request when every "
+                       "procedure of its scenario is skipped by chance, or had already been "
+                       "obtained in an earlier life event and, by its repeat likelihood, is "
+                       "not requested again. Only life events with a request are episodes. "
+                       "The last column counts requests, not life events: one life event "
+                       "can leave out one request and make others.")
+            st.table(pd.DataFrame(
+                [{"life event": labels.get(k, k), "drawn": v["triggers"],
+                  "with requests": v["episodes"],
+                  "not requested again": v["not requested again"]}
+                 for k, v in m["life_events"].items()]).set_index("life event"))
 
     eps = eps.assign(span=eps.span_days.astype(float), scenario=eps.scenario.map(labels).fillna(
         eps.scenario))
@@ -966,21 +1137,31 @@ def view_inspect() -> None:
             tooltip=["scenario", "episodes"]), width="stretch")
     with c2:
         st.subheader("How long an episode lasts")
-        box = eps.groupby("scenario").span.quantile([0.1, 0.5, 0.9]).unstack().reset_index()
-        box.columns = ["scenario", "p10", "median", "p90"]
+        # A box plot per scenario, from figures worked out here: the chart is
+        # sent five numbers per scenario, however many episodes there are.
+        box = charts.box_stats(eps, "scenario", "span").round(1)
+        ink = "white" if dark() else "black"
         base = alt.Chart(box).encode(y=alt.Y("scenario:N", sort=alt.SortField("median"),
                                              title=None))
+        tip: list = [alt.Tooltip("scenario", title="life event"),
+               alt.Tooltip("n", title="episodes"), alt.Tooltip("low", title="shortest shown"),
+               alt.Tooltip("q1", title="a quarter are shorter than"), "median",
+               alt.Tooltip("q3", title="a quarter are longer than"),
+               alt.Tooltip("high", title="longest shown"),
+               alt.Tooltip("beyond", title="episodes beyond the whiskers")]
         st.altair_chart(
-            base.mark_rule(strokeWidth=5, opacity=0.75).encode(
-                x=alt.X("p10:Q", title="Days from first start to last end (10% to 90%, "
-                                       "dot = median)"), x2="p90:Q",
+            base.mark_rule(color=ink, opacity=0.7).encode(
+                x=alt.X("low:Q", title="Days from first start to last end"), x2="high:Q")
+            + base.mark_bar(height=14).encode(
+                x="q1:Q", x2="q3:Q", tooltip=tip,
                 color=alt.Color("scenario:N", scale=life_scale, legend=None))
-            + base.mark_point(filled=True, size=70,
-                              color="white" if dark() else "black").encode(
-                x="median:Q", tooltip=["scenario", "p10", "median", "p90"]),
+            + base.mark_tick(thickness=3, size=18, color=ink).encode(x="median:Q", tooltip=tip),
             width="stretch")
-        st.caption("No single time window fits every scenario. Each life event keeps "
-                   "its colour across these charts and the tables of *Bundles to integrate*.")
+        st.caption("A box holds the middle half of the episodes of a life event and its mark "
+                   "is the median; the line runs to the shortest and longest episodes that "
+                   "are not far outliers. No single time window fits every scenario. Each "
+                   "life event keeps its colour across these charts and the tables of "
+                   "*Bundles to integrate*.")
 
     st.subheader("One citizen's timeline")
     per = inst[inst.episode_id != ""].groupby("citizen_id").episode_id.nunique()
@@ -988,35 +1169,144 @@ def view_inspect() -> None:
     if not order:
         st.caption("No citizen has an episode in this log.")
         return
-    who = st.selectbox("Citizen", order, format_func=lambda c: f"{c}: {per[c]} episodes, "
+    c1, c2 = st.columns([3, 2])
+    who = c1.selectbox("Citizen", order, format_func=lambda c: f"{c}: {per[c]} episodes, "
                        f"{(inst.citizen_id == c).sum()} instances")
+    by_episode = c2.radio("Rows of the timeline", ["One per episode", "One per service"],
+                          horizontal=True,
+                          help="One per episode is compact and shows which episode every "
+                               "request belongs to; one per service names every service."
+                          ) == "One per episode"
     mine = inst[inst.citizen_id == who].copy()
     mine["start"], mine["end"] = pd.to_datetime(mine.start), pd.to_datetime(mine.end)
-    # an instance of a few minutes would be invisible on a scale of months
+    # an instance of a few minutes is narrower than a pixel on a scale of months
     width = max((mine.end.max() - mine.start.min()) / 150, pd.Timedelta(hours=6))
-    mine["shown_end"] = mine[["end"]].assign(m=mine.start + width).max(axis=1)
-    scen_of = dict(zip(eps.episode_id, eps.scenario))
+    scen_of = dict(zip(eps.episode_id, eps.scenario, strict=True))
     mine["belongs to"] = [f"{e}: {scen_of.get(e, '')}" if e else "background"
                           for e in mine.episode_id]
     mine["also in"] = mine.shared_with
     mine["shared"] = (mine.shared_with != "").map({True: "shared", False: "not shared"})
-    chart = alt.Chart(mine).mark_bar(height=14).encode(
-        x=alt.X("start:T", title=None), x2="shown_end:T",
+    outline = alt.Stroke("shared:N", legend=None,
+                         scale=alt.Scale(domain=["shared", "not shared"],
+                                         range=["white" if dark() else "black", "transparent"]))
+    second = "%Y-%m-%d %H:%M:%S"
+    tip = ["case_id", "service", alt.Tooltip("start:T", title="start", format=second),
+           alt.Tooltip("end:T", title="end", format=second), "attempt",
+           alt.Tooltip("role", title="requested as"), "outcome", "belongs to", "also in"]
+
+    def as_table(frame: pd.DataFrame, row: str, note: str) -> None:
+        """The marks of the chart as a table: an HTML table, which a keyboard and a
+        screen reader can go through, where the chart offers only a pointer."""
+        table = pd.DataFrame({
+            "Row": frame[row].to_numpy(), "Request": frame.case_id.to_numpy(),
+            "Service": frame.service.to_numpy(),
+            "Start": frame.start.dt.strftime(second).to_numpy(),
+            "End": frame.end.dt.strftime(second).to_numpy(),
+            "In this row": (frame.reused.to_numpy() if "reused" in frame.columns
+                            else "requested here"),
+            "Belongs to": frame["belongs to"].to_numpy(),
+            "Role": frame.role.to_numpy(), "Attempt": frame.attempt.to_numpy(),
+            "Outcome": frame.outcome.to_numpy()})
+        with st.expander("The timeline as a table"):
+            if by_episode:
+                how = (" Each row is one episode, or background use. Reading repeated "
+                       "requests: the same service with attempt 1, then 2, in one row is a "
+                       "retry after a failed or abandoned request; different services in one "
+                       "row are distinct requests of that life event, as its goal or as "
+                       "evidence (Role); the same service in two rows is a request made "
+                       "again for another life event, unless In this row says it is reused, "
+                       "when it is one request that serves both.")
+            else:
+                how = (" Each row is one service. Reading repeated requests: in one row, "
+                       "attempts 1, then 2, that belong to the same episode are a retry "
+                       "after a failed or abandoned request; requests that belong to "
+                       "different episodes, or to background use, were made again for "
+                       "another reason. Role says whether a request was the goal of its "
+                       "episode or evidence for another request.")
+            st.caption(note + how)
+            st.table(table.set_index("Row"))
+
+    if by_episode:
+        # A lane per episode: a few rows whatever the number of services, and an
+        # instance that two episodes share is drawn in both lanes.
+        # Every request keeps its real interval, with a tick at its start so
+        # that one of a few minutes still shows; requests that would be drawn
+        # on top of each other go on separate lines of the lane.
+        rows = charts.stack(charts.timeline_lanes(mine, scen_of), width)
+        # episodes in the order they begin; a reused instance does not move a lane up
+        lanes = list(dict.fromkeys(rows.sort_values(["reused", "start"]).lane))
+        rows = charts.place(rows, lanes)
+        lines = int(rows.slot.max()) + 1
+        ink = "white" if dark() else "black"
+        # lane i is centred on i; the axis shows the lanes' names at those numbers
+        where = alt.Scale(domain=[len(lanes) - 0.5, -0.5], nice=False, zero=False)
+        # The same axis on every layer: Vega-Lite merges the layers' axes, and
+        # merged with the default axis of another layer this one lost the
+        # names of some lanes. labelOverlap: never drop a lane's name.
+        named = alt.Axis(values=list(range(len(lanes))), labelLimit=330, grid=False,
+                         ticks=False, domain=False, title=None, labelOverlap=False,
+                         labelExpr=json.dumps(lanes) + "[datum.value]")
+        base = alt.Chart(rows).encode(
+            color=alt.Color("belongs to:N", legend=None),
+            opacity=alt.Opacity("reused:N", legend=None,
+                                scale=alt.Scale(domain=["requested here", "reused here"],
+                                                range=[1.0, 0.4])),
+            # the row first: two copies of a reused request differ only by it
+            tooltip=[alt.Tooltip("lane", title="row"),
+                     alt.Tooltip("reused", title="in this row")] + tip)
+        mine_eps = eps[eps.citizen_id == who]
+        events = pd.DataFrame({
+            "lane": [f"{e}: {scen_of.get(e, '')}" for e in mine_eps.episode_id],
+            "when": pd.to_datetime(mine_eps.life_event).to_numpy(),
+            "what": [str(s) for s in mine_eps.scenario]})
+        events = events.assign(at=[lanes.index(lane) if lane in lanes else None
+                                   for lane in events.lane]).dropna(subset=["at"])
+        chart = alt.layer(
+            base.mark_rect().encode(x=alt.X("start:T", title=None), x2="end:T",
+                                    y=alt.Y("top:Q", scale=where, axis=named), y2="bottom:Q",
+                                    stroke=outline, strokeWidth=alt.value(2)),
+            base.mark_rule(strokeWidth=3).encode(x="start:T", y=alt.Y("top:Q", scale=where,
+                                                                      axis=named),
+                                                 y2="bottom:Q"),
+            alt.Chart(events).mark_point(shape="diamond", size=110, filled=True, color=ink,
+                                         opacity=0.9).encode(
+                x="when:T", y=alt.Y("at:Q", scale=where, axis=named),
+                tooltip=[alt.Tooltip("what", title="life event"),
+                         alt.Tooltip("when:T", title="date", format=second)]),
+        ).properties(height=len(lanes) * min(max(30, 12 * lines + 8), 110))
+        st.altair_chart(chart, width="stretch")
+        st.caption("Each mark is one service request, at its real times, in the row of the "
+                   "true episode it belongs to; point at it for its service. A diamond is the "
+                   "date of the life event. An outlined request was reused by another "
+                   "episode: it is drawn again, paler, in that episode's row, at the time it "
+                   "was first made, because the time of the reuse is not recorded. Requests "
+                   "close in time are stacked. A method sees none of the rows: finding them "
+                   "is the task.")
+        order = {lane: i for i, lane in enumerate(lanes)}
+        as_table(rows.assign(o=rows.lane.map(order)).sort_values(["o", "start"]), "lane",
+                 "One line per mark of the chart, in the same rows: a reused request has a "
+                 "line in its own episode's row and one in each row that reused it.")
+        return
+    # the real interval here too, with a tick at the start so that a request of a
+    # few minutes still shows: a minimum width would misstate its duration
+    base = alt.Chart(mine).encode(
         y=alt.Y("service:N", sort=alt.SortField("start"), title=None,
                 axis=alt.Axis(labelLimit=330, labelOverlap=False)),
         color=alt.Color("belongs to:N", legend=alt.Legend(orient="bottom", columns=2,
                                                           labelLimit=400)),
-        stroke=alt.Stroke("shared:N", scale=alt.Scale(domain=["shared", "not shared"],
-                                                      range=["white" if dark() else "black",
-                                                             "transparent"]),
-                          legend=None),
-        strokeWidth=alt.value(2),
-        tooltip=["case_id", "service", "start", "end", "role", "outcome", "belongs to",
-                 "also in"]).properties(height=alt.Step(22))
+        tooltip=tip)
+    chart = alt.layer(
+        base.mark_bar(height=14).encode(x=alt.X("start:T", title=None), x2="end:T",
+                                        stroke=outline, strokeWidth=alt.value(2)),
+        base.mark_tick(thickness=3, size=16).encode(x="start:T"),
+    ).properties(height=alt.Step(22))
     st.altair_chart(chart, width="stretch")
-    st.caption("Each bar is one service instance, coloured by the true episode it belongs to. "
-               "An outline marks an instance that another episode reused. A method sees "
-               "none of the colours: finding them is the task.")
+    st.caption("Each bar is one service instance, over its real times, coloured by the true "
+               "episode it belongs to; a tick marks its start, so that a request of a few "
+               "minutes still shows. An outline marks an instance that another episode "
+               "reused. A method sees none of the colours: finding them is the task.")
+    as_table(mine.sort_values("start"), "service",
+             "One line per request, in the order they started.")
 
 
 # --------------------------------------------------------------------- score
@@ -1029,7 +1319,8 @@ def view_score() -> None:
 
     st.markdown(
         "A **method** reads only the log and says which service instances belong together; "
-        "each group is a *journey*. Here its journeys are compared with the true episodes.")
+        "each group is a *journey*. Here its journeys are compared with the true episodes: true "
+        "by construction, since the generator made them from the scenarios.")
     with st.expander("How to read the scores"):
         st.markdown(
             "- **Precision.** Of the pairs of instances the method put in the same journey, "
@@ -1042,9 +1333,15 @@ def view_score() -> None:
             "- **Journeys clean.** Journeys that hold nothing from outside one episode, among "
             "those that hold at least one instance of an episode. A journey made only of "
             "background instances is not counted.\n"
-            "- **Shared found.** Some instances truly belong to two episodes, because a "
-            "certificate was reused. This is the share of them the method placed in two "
-            "journeys. A method that puts every instance in one journey scores 0.\n\n"
+            "- **Shared found.** Some instances are truly shared, because a certificate was "
+            "reused: an instance of one episode that another episode reused, or a background "
+            "request that an episode reused, even a single one. This is the share of them the "
+            "method placed in two journeys. A method that puts every instance in one journey "
+            "scores 0.\n"
+            "- **Shared precision.** Of the instances the method placed in two journeys, the "
+            "share that are truly shared in that sense, reused background requests included. "
+            "A method can find the shared instances by putting very many in two journeys; "
+            "this says how often it is right.\n\n"
             "A **fixed gap** is the simplest method: a citizen's instances form one journey "
             "until they have been inactive for that many days. It is the baseline to beat.")
 
@@ -1172,16 +1469,24 @@ def view_score() -> None:
             cards[2].metric("Your method", f"{mine.F1.max():.1f}%",
                             f"{mine.F1.max() - baseline:+.1f} points on the baseline",
                             border=True, help=mine.F1.idxmax())
-        else:
+        elif others["shared found"].notna().any():
             found_most = others["shared found"].idxmax()
             cards[2].metric("Most shared instances found",
                             f"{others['shared found'].max():.1f}%", border=True,
                             help=found_most)
+        else:      # a small log may hold no shared instance: there is no best to name
+            cards[2].metric("Most shared instances found", "none to find", border=True,
+                            help="No instance of this log was reused: none belongs to two "
+                                 "episodes and no background request was reused by an "
+                                 "episode. So *shared found* is not defined. Generate a "
+                                 "larger log.")
     orders = {"F1": "F1", "Precision": "precision", "Recall": "recall",
               "Episodes whole": "whole", "Journeys clean": "clean",
-              "Shared found": "shared found"}
+              "Shared found": "shared found", "Shared precision": "shared precision"}
     c1, _ = st.columns([1, 3])
-    table_ = table_.sort_values(orders[c1.selectbox("Sort by", list(orders))], ascending=False)
+    # a select box with options always returns one; the first is its default
+    order = c1.selectbox("Sort by", list(orders)) or "F1"
+    table_ = table_.sort_values(orders[order], ascending=False)
     score_table(table_)
     st.caption("Colours: the bar runs from red (below 40%) through amber to "
                "green (85% and above). A star marks the best value of a column. Methods are "
@@ -1224,7 +1529,7 @@ def score_table(scores: pd.DataFrame) -> None:
 
     names = {"F1": "F1", "precision": "precision", "recall": "recall",
              "whole": "episodes whole", "clean": "journeys clean",
-             "shared found": "shared found"}
+             "shared found": "shared found", "shared precision": "shared precision"}
     best = {c: scores[c].max() for c in names}
 
     def family(label: str) -> str:
@@ -1234,9 +1539,9 @@ def score_table(scores: pd.DataFrame) -> None:
             return "#db2777"
         return "#7c3aed" if "register" in label else "#2563eb"
 
-    head = '<th style="width:26%">method</th>' + "".join(
+    head = '<th style="width:24%">method</th>' + "".join(
         f'<th title="{html.escape(h, quote=True)}">{html.escape(h)}</th>'
-        for h in names.values()) + '<th style="width:9%" title="in 2+ journeys">in 2+</th>'
+        for h in names.values()) + '<th style="width:8%" title="in 2+ journeys">in 2+ journeys</th>'
     body = []
     for label, row in scores.iterrows():
         cells = [f'<td title="{html.escape(label, quote=True)}"><span class="jg-pill" '
@@ -1245,6 +1550,7 @@ def score_table(scores: pd.DataFrame) -> None:
             v = row[c]
             if pd.isna(v):
                 why = ("no shared instance in this log" if c == "shared found"
+                       else "no instance is in two journeys" if c == "shared precision"
                        else "no journey touches an episode" if c == "clean"
                        else "not defined on this log")
                 cells.append(f'<td title="{why}"><span aria-label="{why}">&ndash;</span></td>')
@@ -1271,8 +1577,11 @@ def score_table(scores: pd.DataFrame) -> None:
         'background:color-mix(in srgb,var(--c) 16%,transparent)}'
         '.jg-score{display:flex;align-items:center;gap:6px}'
         '.jg-bar{flex:1;height:6px;border-radius:3px;background:rgba(128,128,128,0.2)}'
-        '.jg-bar span{display:block;height:100%;border-radius:3px}</style>'
-        f'<table class="jg-table" aria-label="Method scores"><thead><tr>{head}</tr></thead>'
+        '.jg-bar span{display:block;height:100%;border-radius:3px}'
+        # a heading may take two lines: cut to one, "episodes whole" lost its second word
+        '.jg-scores th{white-space:normal;overflow:visible;vertical-align:bottom;'
+        'line-height:1.25}</style>'
+        f'<table class="jg-table jg-scores" aria-label="Method scores"><thead><tr>{head}</tr></thead>'
         f'<tbody>{"".join(body)}</tbody></table>')
 
 
@@ -1433,7 +1742,7 @@ def view_bundles() -> None:
             "Effort, highest first": (["effort_level", "score"], [False, False]),
             "Kind of journey": (["kind", "score"], [True, False]),
         }
-        by, ascending = orders[c2.selectbox("Sort by", list(orders))]
+        by, ascending = orders[c2.selectbox("Sort by", list(orders)) or next(iter(orders))]
         view = opp[opp.recommendation.isin(pick or [])].sort_values(by, ascending=ascending)
         hover_table(view.head(150), {"score": "score", **shown_cols},
                     {"score": 6, "recommendation": 14, "kind": 10, "what": 24, "journeys": 6,
@@ -1733,7 +2042,13 @@ def refresh_from_mitos() -> None:
                               f"about {duration(max(left, 1))} left"
                               + (f" · {failed} failed" if failed else ""))
 
-            failed = build_catalogue.download(cache, progress)
+            try:
+                failed = build_catalogue.download(cache, progress)
+            except (OSError, ValueError) as exc:
+                area.error(f"MITOS did not answer properly ({exc}), so the catalogue was not "
+                           "changed. Press Refresh again in a few minutes; what was fetched "
+                           "is kept.")
+                return
             if failed:
                 area.error(f"{len(failed)} documents could not be fetched, so the catalogue "
                            "was not changed: a missing procedure would look withdrawn. Press "
@@ -1763,7 +2078,9 @@ def refresh_from_mitos() -> None:
         ss.pop("result", None)
         ss.version += 1
         ss.refreshed = (f"Catalogue replaced: {len(r['new'])} new, {len(r['withdrawn'])} "
-                        f"withdrawn, {len(r['changed'])} changed. Details are below.")
+                        f"withdrawn, {len(r['changed'])} changed"
+                        + (f", {len(r['translated'])} with new English step names"
+                           if r["translated"] else "") + ". Details are below.")
         st.rerun()
 
 
@@ -1788,7 +2105,10 @@ def view_catalogue() -> None:
             r = json.load(f)
         st.subheader(f"What changed on {r['to']}")
         st.write(f"Compared with {r['from']}: {len(r['new'])} new, {len(r['withdrawn'])} "
-                 f"withdrawn and {len(r['changed'])} changed procedures.")
+                 f"withdrawn and {len(r['changed'])} changed procedures."
+                 + (f" {len(r['translated'])} procedures have new English step names, so a "
+                    "log made now does not use the same English labels."
+                    if r.get("translated") else ""))
         if r["scenarios"]:
             st.markdown("**Bundled scenarios affected**")
             st.dataframe(pd.DataFrame([{
@@ -1798,8 +2118,9 @@ def view_catalogue() -> None:
                 hide_index=True, width="stretch")
         else:
             st.write("No bundled scenario is affected.")
-        for key, head in (("new", "New"), ("withdrawn", "Withdrawn"), ("changed", "Changed")):
-            if r[key]:
+        for key, head in (("new", "New"), ("withdrawn", "Withdrawn"), ("changed", "Changed"),
+                          ("translated", "New English step names")):
+            if r.get(key):
                 with st.expander(f"{head}: {len(r[key])}"):
                     st.dataframe(pd.DataFrame([{
                         "id": x["id"], "procedure": x["title"],
@@ -1818,4 +2139,5 @@ def view_catalogue() -> None:
 
 {"Start": view_start, "Scenarios": view_scenarios, "Population": view_population,
  "Generate": view_generate, "Bundles to integrate": view_bundles,
- "Inspect": view_inspect, "Score a method": view_score, "Catalogue": view_catalogue}[view]()
+ "Inspect": view_inspect, "Score a method": view_score,
+ "Catalogue": view_catalogue}[view or "Start"]()

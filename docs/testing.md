@@ -30,7 +30,7 @@ four promises:
 | Remarks and checks | Unrealistic or impossible configurations are reported or refused | One configuration per remark or limit | `test_review.py`, `test_security.py` |
 | Command lines | Each command end to end on a small dataset, and its `--help` | Files written, columns present, key lines printed; every option explained | `test_command_line.py` |
 | Catalogue | Download, build and comparison | A made-up MITOS served from memory or from a fake cache: **no test touches the network** | `test_catalogue.py`, `test_command_line.py` |
-| Golden dataset | The whole generator at once | `out/` regenerated from seed 1 must equal the committed files byte for byte | `test_default_dataset.py` |
+| Golden dataset | The whole generator at once | `out/` regenerated from seed 1, with the catalogue it was made with, must equal the committed files byte for byte; so must the 1.1.0 log for a configuration without repeat likelihoods. After a refresh the catalogue comes from its `catalogue-<date>` tag; CI fetches the tags, and a missing tag fails there instead of skipping | `test_default_dataset.py` |
 | App | Every view of the Streamlit app, driven without a browser | Views render without error; the Start page leads to Generate; the app's log equals the command line's for the same seed | `test_app.py` |
 | Release and deployment | What a release relies on | The version and the changelog agree; the configuration fixes no port; the release workflow moves the branch the hosted app watches | `test_release.py`, `test_assets.py` |
 | Security | The fixes the security scan led to | See below | `test_security.py` |
@@ -39,7 +39,10 @@ The golden test and the rule tests complement each other. The golden test
 notices *any* change to the generator, including an intended one, but cannot
 say what went wrong. The rule tests state each promise separately, so a
 failure names the broken rule, and an intended change of behaviour only
-requires regenerating `out/`.
+requires regenerating `out/`. While it waits to be regenerated, the golden
+test can be marked as an expected failure with its reason; the mark must be
+strict, so that the test fails again, as a reminder to remove it, once `out/`
+is reproduced. A release refuses the mark (`--runxfail`).
 
 ## Security
 
@@ -104,7 +107,7 @@ anything. That is what the mutation check is for.
 **Method.** `tests/mutation_check.py` plants realistic bugs in the code, one
 at a time: an unescaped character in the XES, an expired certificate reused,
 a retry too many, a failed download accepted as a refresh, precision and
-recall swapped, and so on (34 in all, across the generator, the catalogue,
+recall swapped, and so on (42 in all, across the generator, the catalogue,
 the recommendations and the scoring). For each, it runs the tests (all but
 the slow app tests) and restores the file. A bug is *caught* when some test
 fails, and *survives* when every test still passes. Tools such as mutmut do
@@ -142,8 +145,22 @@ request:
 
 | Job | Runs |
 |---|---|
-| Linux, Python 3.10 and 3.13; Windows, Python 3.12 | A command-line smoke run, then all tests with coverage (floor 85%). Windows matters: the golden test checks the same bytes on both systems. |
+| Linux, Python 3.11 and 3.13; Windows, Python 3.12 | A command-line smoke run, then all tests with coverage (floor 85%). Windows matters: the golden test checks the same bytes on both systems. |
 | Security scan | bandit with `bandit.yaml`; any finding fails. |
+| Code checks | ruff and mypy, set in `pyproject.toml`. Ruff checks errors only, not style: undefined names, unused imports and variables, syntax errors, likely mistakes such as a `zip()` of lists of different lengths. Mypy checks the types the code states. Both versions are pinned, so that a new release of a checker cannot fail a build that nothing else changed. |
+
+`.github/workflows/audit.yml` checks the dependencies of `requirements.txt`
+against the known vulnerabilities (pip-audit). It runs on the second of every
+month and opens an issue when it fails: `requirements.txt` sets only minimum
+versions, so an advisory can concern the project without any change to it.
+
+**Before a release.** Publishing a release runs `release.yml`, which first
+runs every job above and the dependency audit on the tag, and moves the
+`release` branch, which the hosted app follows, only if all of them pass.
+There, a test marked as an expected failure must pass instead
+(`--runxfail`): a release needs `out/` reproduced. The workflow gates the
+deployment, not the publication, which GitHub does first: publish a release
+only once the checks of its commit on `main` have passed.
 
 The mutation check is not in CI (about half an hour); run it before a
 release, or after changing a test.
@@ -151,11 +168,17 @@ release, or after changing a test.
 ## Running everything
 
 ```bash
-pip install -r requirements.txt pytest pytest-cov bandit
+pip install -r requirements.txt pytest pytest-cov bandit ruff==0.17.7 mypy==2.5.0 pip-audit
 ```
 
 ```bash
 python -m pytest tests -q
+```
+
+```bash
+ruff check .
+mypy
+pip-audit -r requirements.txt
 ```
 
 ```bash
@@ -170,7 +193,8 @@ mutation results, and rewrites [test_results.md](test_results.md).
 - Prefer a small input whose answer you can work out by hand, and write that
   answer in the test, not one computed by the code under test.
 - For a generator change, add or adapt a rule in `test_generator_rules.py`,
-  then regenerate `out/` (`python generate.py --citizens 2000 --seed 1`).
+  then regenerate `out/` (`python generate.py --citizens 2000 --seed 1
+  --format both --gzip`: the dataset is kept as CSV and as XES).
 - When a test is meant to catch a bug, check that it does: break the code on
   purpose, or add the bug to `tests/mutation_check.py`.
 - Nothing may use the network; serve MITOS from memory as

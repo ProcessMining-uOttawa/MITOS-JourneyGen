@@ -1,47 +1,91 @@
 {
  "generator": "MITOS-JourneyGen generate.py",
- "version": "1.0.1",
+ "version": "1.2.0",
  "arguments": {
   "citizens": 2000,
   "seed": 1,
   "lang": "en",
   "rate_scale": 1.0,
-  "format": "csv",
-  "scenarios": "scenarios.json"
+  "format": "both",
+  "scenarios": "scenarios.json",
+  "repeats": "repeats.json"
  },
  "log_files": [
-  "events.csv"
+  "events.csv",
+  "events.xes.gz"
  ],
  "catalogue": {
   "source": "MITOS, National Register of Administrative Procedures (https://mitos.gov.gr), via https://api.digigov.grnet.gr/v1/",
   "licence": "CC BY-SA 4.0",
-  "retrieved": "2026-11-16"
+  "retrieved": "2026-12-19"
  },
- "citizens": 1765,
- "instances": 10290,
- "events": 75064,
+ "citizens": 1902,
+ "instances": 14839,
+ "events": 121367,
  "services": 55,
- "episodes": 955,
+ "episodes": 885,
  "episodes_by_scenario": {
-  "death_of_relative": 138,
-  "birth_of_child": 68,
-  "marriage": 63,
-  "retirement": 79,
-  "job_loss": 134,
-  "moving_home": 133,
-  "starting_university": 49,
-  "passport": 291
+  "death_of_relative": 136,
+  "birth_of_child": 81,
+  "marriage": 52,
+  "retirement": 57,
+  "job_loss": 131,
+  "moving_home": 120,
+  "starting_university": 48,
+  "passport": 260
+ },
+ "life_events": {
+  "death_of_relative": {
+   "triggers": 136,
+   "episodes": 136,
+   "not requested again": 0
+  },
+  "birth_of_child": {
+   "triggers": 81,
+   "episodes": 81,
+   "not requested again": 0
+  },
+  "marriage": {
+   "triggers": 52,
+   "episodes": 52,
+   "not requested again": 0
+  },
+  "retirement": {
+   "triggers": 58,
+   "episodes": 57,
+   "not requested again": 1
+  },
+  "job_loss": {
+   "triggers": 135,
+   "episodes": 131,
+   "not requested again": 0
+  },
+  "moving_home": {
+   "triggers": 130,
+   "episodes": 120,
+   "not requested again": 0
+  },
+  "starting_university": {
+   "triggers": 52,
+   "episodes": 48,
+   "not requested again": 4
+  },
+  "passport": {
+   "triggers": 260,
+   "episodes": 260,
+   "not requested again": 0
+  }
  },
  "instances_by_origin": {
-  "scenario": 4522,
-  "background": 5768
+  "scenario": 4373,
+  "background": 10466
  },
  "outcomes": {
-  "completed": 9244,
-  "unsuccessful": 594,
-  "abandoned": 452
+  "completed": 13090,
+  "unsuccessful": 1131,
+  "abandoned": 618
  },
- "instances_shared_between_episodes": 8,
- "background_instances_reused_by_an_episode": 18,
+ "instances_shared_between_episodes": 7,
+ "background_instances_reused_by_an_episode": 15,
  "labels_left_in_greek": 0
 }

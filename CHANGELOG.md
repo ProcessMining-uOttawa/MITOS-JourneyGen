@@ -4,6 +4,127 @@ What changed in each release of MITOS-JourneyGen, newest first. Changes to the
 MITOS catalogue itself are in [CATALOGUE_CHANGES.md](CATALOGUE_CHANGES.md) once
 a monthly refresh has found any.
 
+## 1.2.0 - 2026-12-20
+
+Services requested again, background use calibrated on official counts, a
+more robust catalogue refresh, and code checks in CI. **Generated logs
+change**: the default dataset in `out/` is regenerated (121,367 events,
+14,839 service instances, 885 episodes, 22 shared instances), and every
+figure, screenshot and slide that quotes it is redone. A configuration saved
+with 1.1.0 still gives the log it gave (checked byte for byte).
+
+**Services requested again (#19)**
+
+- `repeats.json` gives, per service, how likely a citizen who already
+  obtained it in an earlier life event requests it again, with the reason
+  for each value. A service not listed is requested again every time, so
+  values can be added one at a time. Bundled: the private-sector old-age
+  pension at 5% (second careers) and first-year registration at 10% (a
+  second degree).
+- A service counts as obtained when a request of it, as goal or evidence,
+  ended in another life event before the new one happens; life events are
+  simulated in date order, so no request is stopped by one that ends later.
+- Retries inside a life event are unaffected. The manifest and Inspect
+  count life events drawn, those with requests, and requests left out.
+  Inspect's timeline table shows each request's role and attempt.
+- The command line takes `--repeats FILE` and `--no-repeats`; a scenarios
+  file given with `--scenarios` and saved without likelihoods runs without
+  them, as the app runs such a project.
+
+**Background use (#23)**
+
+- Each background service has its own rate, requests per citizen and year,
+  with its source, and optionally a rate per age group. The Population view
+  shows them in one table, the total below it. A file of 1.1.0 (one total
+  shared by weights) is read as it was.
+- The solemn declaration and the authorisation are fitted to GRNET's counts
+  of documents issued through gov.gr in 2022 (Ministry of Digital
+  Governance, four-year programme of the National Policy on Administrative
+  Procedures, section 3.1): 1.31 and 0.176 requests a year, so that the
+  log's completed digital requests match 0.632 and 0.173 issued per adult
+  and year. `docs/calibrate_background.py` redoes the fit. The other services
+  keep their 1.1.0 share, as assumptions. Unrelated requests rise from 1.5
+  to 2.6 per citizen and year.
+- Malformed background or repeat entries are refused with the expected form,
+  by the command line and when a project is loaded in the app.
+- The Poisson sampler draws large means correctly (it stalled near 746).
+
+**Catalogue refresh**
+
+- The download reads gzip and plain answers from MITOS (the refresh of
+  1 December 2026 had failed on gzip). Cache files are written all at once,
+  and an empty or broken one is fetched again.
+- English step names that change without the procedure changing are
+  reported, and count as a change. The same download always gives the same
+  English labels.
+- A failed refresh opens an issue saying how far it got; a rerun carries the
+  catalogue of `main` to the deployed app.
+
+**Fixes**
+
+- One citizen's timeline by episode names every row: the names of some
+  rows were lost when the chart's layers were merged (since 1.1.0).
+
+**Code checks and releases**
+
+- Ruff (errors only) and mypy run in CI and report nothing; pip-audit checks
+  the dependencies monthly and before a release. A release first runs every
+  check on its tag, and needs `out/` reproduced.
+- Python 3.11 or later; the app needs Streamlit 1.68.
+
+**Tests**
+
+- 221 test cases (165 in 1.1.0), each new one checked to fail before its
+  change; 95% statement coverage; 42 planted bugs, all caught.
+
+## 1.1.0 - 2026-12-19
+
+Changes asked for by the reviewers of the demo paper, with fixes from two
+reviews of them. **Generated logs are unchanged**: the same seed gives the
+log that 1.0.1 gave, and `out/` holds the same events.
+
+**Process models**
+
+- A procedure is shown as a process model in the Catalogue view (*Look up a
+  procedure*) and the Scenarios view: its steps in BPMN notation, a task per
+  step with who performs it, a gateway where there is a choice, failure
+  branches marked *unsuccessful*, and steps that no request can reach set
+  apart. The diagram is the flow the generator follows (`diagram.py`).
+- A link opens the BPMN diagram MITOS draws for the same procedure, with the
+  documents each step needs.
+
+**Inspect**
+
+- How long an episode lasts is a box plot per life event.
+- One citizen's timeline has a row per true episode: requests at their real
+  times, close ones stacked, a diamond at each life event, and a reused
+  request drawn paler in the row of the episode that reused it. The earlier
+  row per service is one click away, also with real times.
+- *The timeline as a table* lists every mark in a table that a keyboard and
+  a screen reader can go through.
+
+**Scores**
+
+- *Shared precision*, beside *shared found*: of the instances a method puts
+  in two journeys, the share that are truly shared. The register variants
+  find shared instances by flagging many: on the default dataset 2 to 8 in
+  100 of their flags are right.
+- A log with no shared instance is scored without error.
+- The headings of the score table take two lines instead of being cut.
+
+**Data and documentation**
+
+- The default dataset includes `events.xes.gz` beside `events.csv`.
+- A glossary maps the tool's words to process mining terms. The app and the
+  README say that the ground truth is true by construction, that a scenario
+  label names a life event while the log records the procedures that follow
+  it, and what background use is.
+
+**Tests**
+
+- 165 test cases (136 in 1.0.1), each new one checked to fail before its
+  change; 37 planted bugs, all caught.
+
 ## 1.0.1 - 2026-12-15
 
 Fixes from two external reviews of 1.0.0 (code, tests, documentation and
