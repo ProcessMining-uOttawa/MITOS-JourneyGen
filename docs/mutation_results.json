@@ -1,6 +1,6 @@
 {
  "without_golden": true,
- "date": "2026-12-19",
+ "date": "2026-12-20",
  "mutants": [
   {
    "n": 1,
@@ -21,7 +21,7 @@
    "file": "generate.py",
    "bug": "range check forgets the upper bound",
    "verdict": "killed",
-   "caught_by": "FAILED tests/test_security.py::test_values_that_would_run_away_stop_a_run[<lambda>-window]"
+   "caught_by": "FAILED tests/test_generator_rules.py::test_repeat_likelihoods_are_checked"
   },
   {
    "n": 4,
@@ -260,6 +260,41 @@
    "bug": "requests too close to tell apart are drawn on top of each other",
    "verdict": "killed",
    "caught_by": "FAILED tests/test_charts.py::test_requests_too_close_to_tell_apart_are_stacked_though_they_do_not_overlap"
+  },
+  {
+   "n": 38,
+   "file": "generate.py",
+   "bug": "a service obtained before is always requested again",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_service_already_obtained_is_not_requested_again_when_its_likelihood_is_zero"
+  },
+  {
+   "n": 39,
+   "file": "generate.py",
+   "bug": "a service completed after a life event stops the request it makes",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_service_completed_later_does_not_stop_a_request_made_before"
+  },
+  {
+   "n": 40,
+   "file": "generate.py",
+   "bug": "a service obtained as evidence does not count as obtained",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_service_obtained_as_evidence_counts_in_a_later_life_event"
+  },
+  {
+   "n": 41,
+   "file": "generate.py",
+   "bug": "a background rate set by age group is ignored",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_a_background_rate_can_differ_by_age_group"
+  },
+  {
+   "n": 42,
+   "file": "generate.py",
+   "bug": "every background service is picked equally often",
+   "verdict": "killed",
+   "caught_by": "FAILED tests/test_generator_rules.py::test_each_background_service_is_requested_at_its_own_yearly_rate"
   }
  ]
 }
