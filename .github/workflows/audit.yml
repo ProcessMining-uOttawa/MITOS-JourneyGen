@@ -10,6 +10,9 @@ name: Dependency audit
 on:
   schedule:
     - cron: "41 4 2 * *"
+  # a change of the dependencies, or of this audit, is audited when proposed
+  pull_request:
+    paths: [requirements.txt, .github/workflows/audit.yml]
   workflow_dispatch:
   workflow_call:
     inputs:
