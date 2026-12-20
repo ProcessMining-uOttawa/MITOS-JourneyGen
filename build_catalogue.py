@@ -54,7 +54,8 @@ def _procedure_id(value) -> str:
 
 
 def _paged(endpoint: str, limit: int) -> list:
-    rows, page = [], 1
+    rows: list = []
+    page: int | None = 1
     while page:
         r = _get(f"{API}{endpoint}?page={page}&limit={limit}")
         rows += r["data"]
@@ -153,7 +154,8 @@ def _load_dir(path: str) -> dict:
 def _steps(raw: list, prefix: str) -> list:
     steps = []
     for s in raw or []:
-        g = lambda k: s.get(prefix + k)  # noqa: E731
+        def g(k, s=s):          # the field of this step: bound now, not when called
+            return s.get(prefix + k)
         steps.append({
             "n": g("num_id"),
             "title": (g("title") or "").strip(),
@@ -198,14 +200,14 @@ def build(cache: str) -> dict:
                          ("process_steps_digital", "step_digital_")):
             sg, se = mg.get(key) or [], me.get(key) or []
             if len(sg) == len(se):
-                for a, b in zip(sg, se):
+                for a, b in zip(sg, se, strict=True):
                     for field in ("title", "official", "implementation"):
                         learn(a.get(pre + field), b.get(pre + field))
         for field in ("life_events", "provided_to"):
             a = mg["process"].get(field) or []
             b = me["process"].get(field) or []
             if len(a) == len(b):
-                for x, y in zip(a, b):
+                for x, y in zip(a, b, strict=True):
                     learn(x, y)
     # dicts keep insertion order, so max() returns the first of a tie
     official = {g: max(counts, key=counts.get) for g, counts in seen.items()}
@@ -214,7 +216,7 @@ def build(cache: str) -> dict:
     for pid, d in sorted(el.items()):
         m = d["metadata"]
         p = m.get("process", {})
-        requires = {}
+        requires: dict[str, bool] = {}
         for ev in m.get("process_evidences") or []:
             for rel in ev.get("evidence_related_process") or []:
                 if rel["id"] == pid:

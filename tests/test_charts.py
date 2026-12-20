@@ -44,7 +44,7 @@ def test_a_reused_instance_is_drawn_in_the_lane_of_each_episode_it_serves():
     rows = charts.timeline_lanes(citizen(), {"E1": "Birth of a child", "E2": "Getting a passport"})
     s1 = rows[rows.case_id == "S1"]
     assert sorted(s1.lane) == ["E1: Birth of a child", "E2: Getting a passport"]
-    assert dict(zip(s1.lane, s1.reused)) == {"E1: Birth of a child": "requested here",
+    assert dict(zip(s1.lane, s1.reused, strict=True)) == {"E1: Birth of a child": "requested here",
                                              "E2: Getting a passport": "reused here"}
     assert len(rows) == 5                      # four instances, one of them drawn twice
     assert (rows[rows.case_id != "S1"].reused == "requested here").all()

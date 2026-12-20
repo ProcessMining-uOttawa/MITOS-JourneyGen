@@ -65,7 +65,7 @@ def test_every_path_the_generator_walks_is_a_path_of_the_diagram():
             for _ in range(8):
                 path, _negative = g.walk(steps, rng, 1.0)
                 numbers = ["start"] + [s["n"] for s in path] + ["end"]
-                for a, b in zip(numbers, numbers[1:]):
+                for a, b in zip(numbers, numbers[1:], strict=False):
                     assert (a, b) in edges, (pid, a, b)
                 checked += 1
     assert checked > 2000

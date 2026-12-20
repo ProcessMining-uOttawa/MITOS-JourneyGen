@@ -87,7 +87,7 @@ def fit(d: np.ndarray, chance, iters: int = 300):
     f0 = chance(d)
     ll0 = np.log(f0).sum()
     logd = np.log(d)
-    best = None
+    fits = []
     # several starts: the related part may sit at hours, days or months
     for q in (0.15, 0.35, 0.6):
         low = logd[logd <= np.quantile(logd, q)]
@@ -105,9 +105,9 @@ def fit(d: np.ndarray, chance, iters: int = 300):
             if done:
                 break
         ll1 = np.log(pi * lognormal(d, mu, sigma) + (1 - pi) * f0).sum()
-        if best is None or ll1 > best[3]:
-            best = (pi, mu, sigma, ll1)
-    pi, mu, sigma, ll1 = best
+        fits.append((pi, mu, sigma, ll1))
+    # the best fit; of equal ones, the first
+    pi, mu, sigma, ll1 = max(fits, key=lambda f: f[3])
     # BIC gain of the mixture (3 more parameters) over chance alone
     return pi, mu, sigma, 2 * (ll1 - ll0) - 3 * math.log(len(d))
 
@@ -146,7 +146,7 @@ def percolate(n: int, edges) -> list:
         if a != b:
             adj.setdefault(a, set()).add(b)
             adj.setdefault(b, set()).add(a)
-    edge_id = {}
+    edge_id: dict = {}
     for a, nbrs in adj.items():
         for b in nbrs:
             if a < b:
@@ -226,10 +226,10 @@ def discover(inst: pd.DataFrame, min_pairs: int = 15, min_gain: float = 10.0,
     pairs = pd.DataFrame(rows, columns=PAIR_COLUMNS).sort_values("related_pairs",
                                                                  ascending=False)
 
-    key = list(zip(cand.service_id_a, cand.service_id_b))
+    key = list(zip(cand.service_id_a, cand.service_id_b, strict=True))
     keep = np.array([k in params for k in key], dtype=bool)
     cand = cand[keep].copy()
-    kept = [k for k, ok in zip(key, keep) if ok]
+    kept = [k for k, ok in zip(key, keep, strict=True) if ok]
     par = np.array([params[k][:3] for k in kept], dtype=float).reshape(-1, 3)
     d = cand.delay.to_numpy()
     f0 = np.empty(len(d))
@@ -241,7 +241,7 @@ def discover(inst: pd.DataFrame, min_pairs: int = 15, min_gain: float = 10.0,
     links = cand[cand.p_link >= link_at][LINK_COLUMNS]
 
     index = {c: i for i, c in enumerate(inst.case_id)}
-    edges = list(zip(links.case_id_a.map(index), links.case_id_b.map(index)))
+    edges = list(zip(links.case_id_a.map(index), links.case_id_b.map(index), strict=True))
     cases = inst.case_id.to_numpy()
     partition = pd.DataFrame({"case_id": cases,
                               "journey_id": components(len(inst), edges)})

@@ -165,7 +165,7 @@ def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: f
     last = np.r_[later[order][1:] != later[order][:-1], True][:len(order)]
     b_child, b_parent = later[order][last], first[order][last]
     linked = p0[b_child] < 0.5
-    edges = list(zip(b_parent[linked], b_child[linked]))
+    edges = list(zip(b_parent[linked], b_child[linked], strict=True))
     comp = components(N, edges)
     # the kind of a journey is the kind of its first instance
     root = pd.Series(day).groupby(comp).idxmin()
@@ -177,7 +177,7 @@ def fit(inst: pd.DataFrame, kinds: int = 12, min_pairs: int = 15, min_brought: f
     also = (r >= also_parent) & (p0[later] < 0.5)
     kids: dict = {}
     has_parent = np.zeros(N, dtype=bool)
-    for a, b in set(edges) | set(zip(first[also], later[also])):
+    for a, b in set(edges) | set(zip(first[also], later[also], strict=True)):
         kids.setdefault(a, []).append(b)
         has_parent[b] = True
     rows = []
@@ -227,13 +227,15 @@ def main() -> None:
     ap.add_argument("--verbose", action="store_true", help="report every iteration")
     args = ap.parse_args()
     inst = instances(os.path.join(args.folder, "events.csv"))
-    best = None
+    if args.restarts < 1:
+        ap.error("--restarts must be at least 1")
+    results = []
     for seed in range(args.restarts):
         result = fit(inst, kinds=args.kinds, seed=seed, verbose=args.verbose)
         print(f"start {seed}: log-likelihood {result[3]:.0f}")
-        if best is None or result[3] > best[3]:
-            best = result
-    kinds_table, journeys, partition, _ = best
+        results.append(result)
+    # the best start; of equal ones, the first
+    kinds_table, journeys, partition, _ = max(results, key=lambda r: r[3])
     kinds_table.to_csv(os.path.join(args.folder, "latent_kinds.csv"), index=False)
     journeys.to_csv(os.path.join(args.folder, "journeys_latent.csv"), index=False)
     partition.to_csv(os.path.join(args.folder, "journeys_latent_partition.csv"), index=False)

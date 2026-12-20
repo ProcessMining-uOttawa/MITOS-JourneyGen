@@ -1,0 +1,60 @@
+name: Dependency audit
+
+# Checks the dependencies of requirements.txt against the known
+# vulnerabilities (pip-audit, PyPI advisory database). requirements.txt sets
+# only minimum versions, so every install gets the latest releases and an
+# advisory can concern the project without any change to it: hence a monthly
+# run, which opens an issue when it fails, besides the run before every
+# release.
+
+on:
+  schedule:
+    - cron: "41 4 2 * *"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The tag or commit to audit (default: the one that triggered the run)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  issues: write     # to report a monthly audit that failed
+
+jobs:
+  audit:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: python -m pip install pip-audit
+
+      - name: Audit
+        # resolves requirements.txt as an install would today, and fails on
+        # any known vulnerability; the report names the package and the fix
+        run: pip-audit -r requirements.txt --progress-spinner off --desc on
+
+      - name: Report a failed monthly audit
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="The monthly dependency audit failed"
+          OPEN=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          BODY="The dependency audit of $(date -u +%Y-%m-%d) failed: $RUN. A dependency has a known vulnerability, or the audit could not run; the log says which. Raise the minimum version in requirements.txt where a fix exists."
+          if [ -n "$OPEN" ]; then
+            gh issue comment "$OPEN" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

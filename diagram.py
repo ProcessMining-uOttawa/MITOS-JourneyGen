@@ -77,7 +77,7 @@ def dot(steps: list, name=lambda text: text or "", direction: str = "LR") -> str
     main, children = step_tree(steps)
     on_main = {s["n"] for s in main}
     failure = {k["n"] for kids in children.values()
-               for k, bad in zip(kids, failure_branches(kids)) if bad}
+               for k, bad in zip(kids, failure_branches(kids), strict=True) if bad}
     lines = [
         "digraph procedure {",
         f'  rankdir={direction}; bgcolor="transparent"; nodesep=0.35; ranksep=0.45;',

@@ -250,6 +250,19 @@ def open_log(path: str, compress: bool):
                 yield f
 
 
+def bounds(lo: float | None, hi: float | None,
+           default: tuple[float, float]) -> tuple[float, float]:
+    """The duration bounds of a step: as MITOS gives them, the one given for
+    both when MITOS gives one, else ``default``."""
+    if lo is not None and hi is not None:
+        return lo, hi
+    if lo is not None:
+        return lo, lo
+    if hi is not None:
+        return hi, hi
+    return default
+
+
 class Generator:
     """Simulates citizens through their life events and background use.
 
@@ -299,12 +312,8 @@ class Generator:
             path, outcome = path[:rng.randint(1, len(path) - 1)], "abandoned"
         events, clock = [], t
         for s in path:
-            lo = seconds(s["min"])
-            hi = seconds(s["max"])
-            if lo is None and hi is None:
-                lo, hi = (5, 60) if digital else (300, 1800)
-            lo = hi if lo is None else lo
-            hi = lo if hi is None else hi
+            lo, hi = bounds(seconds(s["min"]), seconds(s["max"]),
+                            (5, 60) if digital else (300, 1800))
             dur = rng.uniform(min(lo, hi), max(lo, hi))
             start = clock + dt.timedelta(seconds=rng.uniform(1, 8) if digital
                                          else rng.uniform(30, 600))
@@ -1018,8 +1027,10 @@ def main() -> None:
     args = ap.parse_args()
     # Greek labels on a Windows console; a stream that cannot be
     # reconfigured (redirected, or not a text stream) is left as it is.
-    with contextlib.suppress(AttributeError, OSError, ValueError):
-        sys.stdout.reconfigure(encoding="utf-8")
+    with contextlib.suppress(OSError, ValueError):
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if reconfigure:
+            reconfigure(encoding="utf-8")
     cat = Catalogue(args.catalogue, args.translations)
     with open(args.scenarios or os.path.join(HERE, "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)

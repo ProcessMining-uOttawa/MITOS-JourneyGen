@@ -148,6 +148,16 @@ request:
 |---|---|
 | Linux, Python 3.10 and 3.13; Windows, Python 3.12 | A command-line smoke run, then all tests with coverage (floor 85%). Windows matters: the golden test checks the same bytes on both systems. |
 | Security scan | bandit with `bandit.yaml`; any finding fails. |
+| Code checks | ruff and mypy, set in `pyproject.toml`. Ruff checks errors only, not style: undefined names, unused imports and variables, syntax errors, likely mistakes such as a `zip()` of lists of different lengths. Mypy checks the types the code states. Both versions are pinned, so that a new release of a checker cannot fail a build that nothing else changed. |
+
+`.github/workflows/audit.yml` checks the dependencies of `requirements.txt`
+against the known vulnerabilities (pip-audit). It runs on the second of every
+month and opens an issue when it fails: `requirements.txt` sets only minimum
+versions, so an advisory can concern the project without any change to it.
+
+**Before a release.** Publishing a release runs `release.yml`, which first
+runs every job above and the dependency audit on the tag, and moves the
+`release` branch, which the hosted app follows, only if all of them pass.
 
 The mutation check is not in CI (about half an hour); run it before a
 release, or after changing a test.
@@ -155,11 +165,17 @@ release, or after changing a test.
 ## Running everything
 
 ```bash
-pip install -r requirements.txt pytest pytest-cov bandit
+pip install -r requirements.txt pytest pytest-cov bandit ruff==0.17.7 mypy==2.5.0 pip-audit
 ```
 
 ```bash
 python -m pytest tests -q
+```
+
+```bash
+ruff check .
+mypy
+pip-audit -r requirements.txt
 ```
 
 ```bash

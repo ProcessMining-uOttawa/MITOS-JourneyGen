@@ -1,0 +1,18 @@
+# Settings of the code checks that CI runs (see docs/testing.md). The project
+# is not a package: nothing here builds or installs it.
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+# Errors only, not style: undefined names, unused imports and variables,
+# syntax errors, and the bugbear rules for likely mistakes (a zip() of
+# lists of different lengths, a closure that captures a loop variable).
+select = ["F", "E9", "B"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["generate.py", "build_catalogue.py", "catalogue_changes.py", "bundles.py",
+         "diagram.py", "charts.py", "app.py", "prototype", "tests"]
+ignore_missing_imports = true
