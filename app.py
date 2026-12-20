@@ -249,10 +249,10 @@ with st.sidebar:
             loaded = doc["config"] if "config" in doc else doc
             for part in ("window", "population", "behaviour", "background", "scenarios"):
                 loaded[part]
-            shape = gen.format_problems(loaded)
-            if shape:
+            malformed = gen.format_problems(loaded)
+            if malformed:
                 # refused before it replaces the project in use: nothing could show it
-                raise ValueError(" ".join(shape))
+                raise ValueError(" ".join(malformed))
             # saved before repeat likelihoods existed: none, so that it gives the
             # log it gave then
             loaded.setdefault("repeats", {})
